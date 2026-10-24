@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2ab317a5d171d3c46b08fa1b55339067, type: 3}
+  m_Name: GameDemo
+  m_EditorClassIdentifier: 
+  _sceneType: {fileID: 11400000, guid: 6289fefd969d0994b8cfa71e0aab40ef, type: 2}
+  _scene:
+    sceneAsset: {fileID: 102900000, guid: d8b491f7c8753fe4e97f3cc62caed465, type: 3}
+    scenePath: Assets/Configuration/Scenes/Game.unity
+  _sceneArgs:
+    _argList: []
+  _subscenes:
+    _scenes:
+    - {fileID: 11400000, guid: 2d4f6a8c0e1b4d3f5a7c9e1b3d5f7a9c, type: 2}
+    - {fileID: 11400000, guid: 4b2485f01274f1c4496e65e322655eea, type: 2}

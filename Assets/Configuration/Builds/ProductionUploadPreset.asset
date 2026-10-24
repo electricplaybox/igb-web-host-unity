@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d269c6ae836fec4e94b4efee1a3ed5a, type: 3}
+  m_Name: ProductionUploadPreset
+  m_EditorClassIdentifier: 
+  _adventureId: redlightgreenlight
+  _developmentMode: 0
+  _showBuildDirectory: 0
+  _autoRunBuild: 0
+  _preBuildActions:
+  - {fileID: 11400000, guid: 2bbdef5424c31814e99982a15c3c9fb1, type: 2}
+  - {fileID: 11400000, guid: c322bfa3632a4704882e95182208acda, type: 2}
+  _postBuildActions:
+  - {fileID: 11400000, guid: db98c2b80443b5c4780cffcfc9fb6be5, type: 2}
+  - {fileID: 11400000, guid: 6a670d224a8f0a1448b0bb973f448022, type: 2}
+  - {fileID: 11400000, guid: 5edfe22f8497514479e523c1ad9f101b, type: 2}
+  - {fileID: 11400000, guid: 9b22c8842560c4858a7b62ca4a826f67, type: 2}
+  - {fileID: 11400000, guid: 834e7ee999fc71342b1f36a5b7e8748c, type: 2}
+  - {fileID: 11400000, guid: 989ad50f412b47243b9b988e7c63ea7e, type: 2}
+  _useAsDefault: 2

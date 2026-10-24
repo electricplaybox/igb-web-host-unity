@@ -1,0 +1,16 @@
+{
+    "name": "IGB.Game.Common.Runtime",
+    "rootNamespace": "",
+    "references": [
+        "GUID:319fd1e8a8d7321448eff1aaf0a456bc"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

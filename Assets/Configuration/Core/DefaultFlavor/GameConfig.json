@@ -1,0 +1,7 @@
+{
+    "gameId": "igbwebhost",
+    "durationInSeconds": 3600,
+    "playList": "modern_hits",
+    "failoverLocale": "en-gb",
+    "supportedLocales": [ "en-gb" ]
+}

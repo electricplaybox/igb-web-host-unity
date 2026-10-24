@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 742fb9bf341e3a7409c4a5a327d18092, type: 3}
+  m_Name: GameboxInit
+  m_EditorClassIdentifier: 
+  _baseConfigDirectory: Assets/Configuration/Core/
+  _gameboxInitConfig:
+    _hdrCameraRig: 1
+  _sdkComponentsPrefab: {fileID: 8459545473057767762, guid: e699afe70b83c80459c9d34e2e41b83e, type: 3}
+  _gameComponentsPrefab: {fileID: 8459545473057767762, guid: 2e9efa1b9bffd88409076180496eb760, type: 3}
+  _prefabList: []
+  _defaultGameFlavor: {fileID: 11400000, guid: 9b6a81e95707a3d4c9b579ae09d5d4d0, type: 2}
+  _availableGameFlavors:
+  - {fileID: 11400000, guid: eaab1df87842c1d468e3e1e3aed19bfe, type: 2}
+  - {fileID: 11400000, guid: 8eb76ba8bb7600844887382d2f770c41, type: 2}
+  - {fileID: 11400000, guid: 5c06ccc8ad0fa69419270212c1db9531, type: 2}

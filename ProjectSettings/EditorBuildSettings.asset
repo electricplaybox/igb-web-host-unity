@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Configuration/Scenes/CoreInstaller.unity
+    guid: 72bf70e2e572b5d48aea277847aaf6ba
+  - enabled: 1
+    path: Packages/com.immersivegamebox.sdk.commonscenes/Common/Runtime/Content/Scenes/WrapperCommon.unity
+    guid: 9b78cf7c10f07c74ab538b9f3c414eea
+  - enabled: 1
+    path: Packages/com.immersivegamebox.sdk.commonscenes/UGC/Runtime/Scenes/UGCHoldingScreen.unity
+    guid: ae99af1d61a87fb4aa3d82f0fa849399
+  - enabled: 1
+    path: Packages/com.immersivegamebox.sdk.commonscenes/StartGame/Runtime/Content/Scenes/SelfServiceStartGameScreen.unity
+    guid: 720cf35661df72147be837660aa53c30
+  - enabled: 1
+    path: Packages/com.immersivegamebox.sdk.commonscenes/LocaleSelector/Runtime/Scenes/LocaleSelectorScreen.unity
+    guid: 211f75687bf77a443be5ba8d3e2272ad
+  - enabled: 1
+    path: Packages/com.immersivegamebox.sdk.commonscenes/Surveys/Runtime/RepeatSurvey/Content/Scenes/RepeatSurvey.unity
+    guid: cc4383156caa7a14593ddf11ef61bdbf
+  - enabled: 1
+    path: Packages/com.immersivegamebox.sdk.commonscenes/DrinksMenu/Runtime/Content/Scenes/DrinksMenuScene_Start.unity
+    guid: 3d4642b1a2026e54189055895c60bd4b
+  - enabled: 1
+    path: Packages/com.immersivegamebox.sdk.commonscenes/Marketing/Runtime/Scenes/Marketing.unity
+    guid: 890c77621d278a144ad01539ff103fc3
+  - enabled: 1
+    path: Assets/Configuration/Scenes/Game.unity
+    guid: d8b491f7c8753fe4e97f3cc62caed465
+  - enabled: 1
+    path: Assets/Game/MiniGames/WebHost/Content/Scenes/WebHost.unity
+    guid: 4e1b7c2a9d3f4a5b8c6d7e8f9a0b1c2d
+  - enabled: 1
+    path: Packages/com.immersivegamebox.sdk.commonscenes/PartyModePause/Runtime/Content/Scenes/PartyModePauseScene.unity
+    guid: 5b8b568f68737a147aa2495fa712f1a3
+  - enabled: 1
+    path: Packages/com.immersivegamebox.sdk.commonscenes/DrinksMenu/Runtime/Content/Scenes/DrinksMenuScene_Middle.unity
+    guid: 8211b9ef6c40e484f8ce662ee57e99ba
+  m_configObjects: {}
+  m_UseUCBPForAssetBundles: 0
