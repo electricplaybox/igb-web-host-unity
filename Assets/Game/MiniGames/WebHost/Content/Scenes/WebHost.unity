@@ -156,6 +156,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   gameboxServices: {fileID: 11400000, guid: 57d568620de96904f8747bea60c36faf, type: 2}
   game: red-light-green-light
+  source: 2
+  localFolder: C:/epb/games/webgames
+  hubUrl: https://joshuakernich.github.io/igb/
   content: 
   deskPlayers: 3
   endHold: 14
