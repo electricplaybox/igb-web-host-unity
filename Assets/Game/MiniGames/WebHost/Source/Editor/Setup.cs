@@ -37,6 +37,9 @@ namespace IGB.WebHost.EditorTools
 			string to = Path.Combine(Application.streamingAssetsPath, "IGBWebHost");
 			if (Directory.Exists(to)) Directory.Delete(to, true);
 			Copy(from, to);
+			// (no games packed in for now: they come from the hub online, or a folder on the pod)
+			string packed = Path.Combine(to, "resources", "content");
+			if (Directory.Exists(packed)) Directory.Delete(packed, true);
 			Debug.Log($"[WebHost] host copied: {from} -> {to}");
 			AssetDatabase.Refresh();
 			return true;
