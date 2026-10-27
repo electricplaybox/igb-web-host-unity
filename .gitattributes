@@ -87,3 +87,7 @@
 # Specifics
 Assets/Packages/com.electricgamebox.gameboxframework/**/* -filter=lfs -diff=lfs -merge=lfs
 Assets/Plugins/FMOD/**/Info.plist binary
+# Vuplex 3D WebView's Chromium (the in-Unity browser)
+*.pak filter=lfs diff=lfs merge=lfs -text
+*.dat filter=lfs diff=lfs merge=lfs -text
+*.bin filter=lfs diff=lfs merge=lfs -text

@@ -103,6 +103,15 @@
       },
       "hash": "ebbdb8b786e38ebe266982e3ade4bea81e30daee"
     },
+    "com.immersivegamebox.webhost": {
+      "version": "https://github.com/electricplaybox/igb-web-host.git?path=/unity/com.igb.webhost#main",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.nuget.newtonsoft-json": "3.2.1"
+      },
+      "hash": "ca62231aab6a5b42c116dda2b55e79a2d16502fc"
+    },
     "com.nonatomic.uitable": {
       "version": "https://www.pkglnk.dev/uitable.git",
       "depth": 0,

@@ -1,0 +1,17 @@
+{
+    "name": "IGB.Game.WebHost.Runtime",
+    "rootNamespace": "IGB.WebHost.Game",
+    "references": [
+        "IGB.WebHost.Runtime",
+        "Vuplex.WebView.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
