@@ -60,6 +60,22 @@ namespace IGB.WebHost.EditorTools
 			});
 			Debug.Log($"[WebHost] {target} build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {Scenes().Length} scenes -> {path}");
 			if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
+			if (report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded && target == BuildTarget.StandaloneWindows64) Mirror(System.IO.Path.GetDirectoryName(path), "GameboxBuild");
 		}
-	}
+	
+		// The Windows build, whole, into GameboxBuild/ (kept in the repo, in LFS): replaced each time, without the debug-only folder
+		static void Mirror(string from, string to)
+		{
+			if (System.IO.Directory.Exists(to)) System.IO.Directory.Delete(to, true);
+			CopyTree(from, to);
+			Debug.Log($"[WebHost] build mirrored into {to}/");
+		}
+
+		static void CopyTree(string from, string to)
+		{
+			System.IO.Directory.CreateDirectory(to);
+			foreach (var f in System.IO.Directory.GetFiles(from)) if (System.IO.Path.GetFileName(f) != ".DS_Store") System.IO.File.Copy(f, System.IO.Path.Combine(to, System.IO.Path.GetFileName(f)), true);
+			foreach (var d in System.IO.Directory.GetDirectories(from)) if (!d.EndsWith("_DoNotShip")) CopyTree(d, System.IO.Path.Combine(to, System.IO.Path.GetFileName(d)));
+		}
+}
 }

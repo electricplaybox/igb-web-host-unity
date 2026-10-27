@@ -91,3 +91,6 @@ Assets/Plugins/FMOD/**/Info.plist binary
 *.pak filter=lfs diff=lfs merge=lfs -text
 *.dat filter=lfs diff=lfs merge=lfs -text
 *.bin filter=lfs diff=lfs merge=lfs -text
+
+# The gamebox build, kept whole (every file of it in LFS)
+GameboxBuild/** filter=lfs diff=lfs merge=lfs -text
