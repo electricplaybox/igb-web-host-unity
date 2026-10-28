@@ -1,84 +1,170 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
 
 namespace IGB.WebHost.EditorTools
 {
-	// Builds the gamebox's Adventure.exe with the web host packed in, from the
-	// menu (IGB Web Host) or the command line:
-	//   Unity -batchmode -quit -projectPath . -executeMethod IGB.WebHost.EditorTools.Setup.BuildWindows
-	// The host (IGBWebHost.exe and everything beside it: the Windows build of
-	// igb-web-host/electron, from its GitHub workflow) goes into
-	// StreamingAssets/IGBWebHost first; it's taken from HOST_DIR if set, or
-	// ../igb-web-host/electron/dist/win-unpacked.
+	// The gamebox builds, from the menu (IGB Web Host) or the command line:
+	//   Unity -batchmode -quit -projectPath . -executeMethod IGB.WebHost.EditorTools.Setup.<method>
+	//
+	//   BuildWindows    the container with a web game package built in: one zip, Build/IGBWebHost-Gamebox.zip
+	//                   (also mirrored into GameboxBuild/)
+	//   BuildContainer  the container alone, Build/IGBWebHost-Container.zip: it plays the package
+	//                   webhost.json (the pod's config) or -webhost-package points it at
+	//   BuildPackage    a web game package alone, Build/<id>-<version>.zip
+	//
+	// A web game package (see WebGamePackage in com.igb.webhost) is made from:
+	//   HOST_DIR         the host (IGBWebHost.exe and all beside it: igb-web-host's workflow artifact);
+	//                    default ../igb-web-host/electron/dist/win-unpacked
+	//   CONTENT_DIR      the web games (the hub: index.html, core, games, ...); default ../igb-proto
+	//   WEBGAMES         the games in it, comma separated, the first the entry; default red-light-green-light
+	//   PACKAGE_ID, PACKAGE_VERSION   default igb-web-games, the date and time
 	public static class Setup
 	{
-		static string[] Scenes() => EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+		const string PACKAGE = "WebGamePackage";   // (WebGamePackage.EMBEDDED: under StreamingAssets)
 
-		[MenuItem("IGB Web Host/Build for Windows (gamebox)")]
+		static string[] Scenes() => EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+		static string Exe(string folder) => folder + "/" + PlayerSettings.productName + ".exe";
+
+		[MenuItem("IGB Web Host/Build for Windows (gamebox, package built in)")]
 		public static void BuildWindows()
 		{
-			if (!CopyHost()) { if (Application.isBatchMode) EditorApplication.Exit(1); return; }
-			Build(BuildTarget.StandaloneWindows64, "Build/Windows/" + PlayerSettings.productName + ".exe");
+			string build = "Build/Windows";
+			if (!Build(Exe(build))) return;
+			if (!MakePackage(Path.Combine(StreamingAssets(build), PACKAGE), PackageId(), PackageVersion())) { Fail(); return; }
+			Mirror(build, "GameboxBuild");
+			Zip("GameboxBuild", "Build/IGBWebHost-Gamebox.zip");
 		}
 
-		// the host into StreamingAssets/IGBWebHost (fresh each time)
-		static bool CopyHost()
+		[MenuItem("IGB Web Host/Build container only")]
+		public static void BuildContainer()
 		{
-			string from = Environment.GetEnvironmentVariable("HOST_DIR");
-			if (string.IsNullOrEmpty(from)) from = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "igb-web-host", "electron", "dist", "win-unpacked"));
-			if (!File.Exists(Path.Combine(from, "IGBWebHost.exe")))
-			{
-				Debug.LogError($"[WebHost] no host build at {from} (IGBWebHost.exe): get it from the igb-web-host workflow, or set HOST_DIR");
-				return false;
-			}
-			string to = Path.Combine(Application.streamingAssetsPath, "IGBWebHost");
+			string build = "Build/Container";
+			if (!Build(Exe(build))) return;
+			Zip(build, "Build/IGBWebHost-Container.zip");
+		}
+
+		[MenuItem("IGB Web Host/Build web game package")]
+		public static void BuildPackage()
+		{
+			string id = PackageId(), version = PackageVersion();
+			string folder = $"Build/Package/{id}-{version}";
+			if (!MakePackage(folder, id, version)) { Fail(); return; }
+			Zip(folder, $"Build/{id}-{version}.zip");
+		}
+
+		static string Env(string name, string fallback)
+		{
+			string v = Environment.GetEnvironmentVariable(name);
+			return string.IsNullOrEmpty(v) ? fallback : v;
+		}
+
+		static string PackageId() => Env("PACKAGE_ID", "igb-web-games");
+		static string PackageVersion() => Env("PACKAGE_VERSION", DateTime.Now.ToString("yyyy.MM.dd-HHmm"));
+
+		static string StreamingAssets(string build) => Path.Combine(build, PlayerSettings.productName + "_Data", "StreamingAssets");
+
+		static void Fail() { if (Application.isBatchMode) EditorApplication.Exit(1); }
+
+		// A web game package at `to` (fresh): package.json, host/, content/
+		static bool MakePackage(string to, string id, string version)
+		{
+			string sibling = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+			string hostFrom = Env("HOST_DIR", Path.Combine(sibling, "igb-web-host", "electron", "dist", "win-unpacked"));
+			string contentFrom = Env("CONTENT_DIR", Path.Combine(sibling, "igb-proto"));
+			if (!File.Exists(Path.Combine(hostFrom, "IGBWebHost.exe"))) { Debug.LogError($"[WebHost] no host build at {hostFrom} (IGBWebHost.exe): get it from the igb-web-host workflow, or set HOST_DIR"); return false; }
+			if (!File.Exists(Path.Combine(contentFrom, "index.html"))) { Debug.LogError($"[WebHost] no web games at {contentFrom} (index.html): clone the hub there, or set CONTENT_DIR"); return false; }
+
 			if (Directory.Exists(to)) Directory.Delete(to, true);
-			Copy(from, to);
-			// (no games packed in for now: they come from the hub online, or a folder on the pod)
-			string packed = Path.Combine(to, "resources", "content");
+			CopyTree(hostFrom, Path.Combine(to, "host"));
+			string packed = Path.Combine(to, "host", "resources", "content");   // (the host's own packed games, if any: the package's are used)
 			if (Directory.Exists(packed)) Directory.Delete(packed, true);
-			Debug.Log($"[WebHost] host copied: {from} -> {to}");
-			AssetDatabase.Refresh();
+			CopyTree(contentFrom, Path.Combine(to, "content"));
+
+			var games = Env("WEBGAMES", "red-light-green-light").Split(',').Select(g => g.Trim()).Where(g => g.Length > 0).ToArray();
+			var manifest = new JObject
+			{
+				["format"] = 1,
+				["id"] = id,
+				["version"] = version,
+				["games"] = new JArray(games),
+				["entry"] = games.FirstOrDefault() ?? "",
+				["host"] = "host/IGBWebHost.exe",
+				["content"] = "content",
+			};
+			File.WriteAllText(Path.Combine(to, "package.json"), manifest.ToString());
+			Debug.Log($"[WebHost] web game package {manifest["id"]} {manifest["version"]} ({string.Join(", ", games)}) -> {to}");
 			return true;
 		}
 
-		static void Copy(string from, string to)
+		static bool Build(string path)
 		{
-			Directory.CreateDirectory(to);
-			foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
-			foreach (var d in Directory.GetDirectories(from)) Copy(d, Path.Combine(to, Path.GetFileName(d)));
-		}
+			// (the host used to be copied into the project's StreamingAssets: gone, or every build would carry it)
+			string old = Path.Combine(Application.streamingAssetsPath, "IGBWebHost");
+			if (Directory.Exists(old)) { Directory.Delete(old, true); File.Delete(old + ".meta"); AssetDatabase.Refresh(); }
 
-		static void Build(BuildTarget target, string path)
-		{
 			var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
 			{
 				scenes = Scenes(),
 				locationPathName = path,
-				target = target,
+				target = BuildTarget.StandaloneWindows64,
 				options = BuildOptions.None,
 			});
-			Debug.Log($"[WebHost] {target} build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {Scenes().Length} scenes -> {path}");
-			if (Application.isBatchMode && report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) EditorApplication.Exit(1);
-			if (report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded && target == BuildTarget.StandaloneWindows64) Mirror(System.IO.Path.GetDirectoryName(path), "GameboxBuild");
+			bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+			Debug.Log($"[WebHost] Windows build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {Scenes().Length} scenes -> {path}");
+			if (!ok) Fail();
+			// (no package left over from an earlier build: the container's is only ever the one just made)
+			string stale = Path.Combine(StreamingAssets(Path.GetDirectoryName(path)), PACKAGE);
+			if (ok && Directory.Exists(stale)) Directory.Delete(stale, true);
+			return ok;
 		}
-	
+
 		// The Windows build, whole, into GameboxBuild/ (kept in the repo, in LFS): replaced each time, without the debug-only folder
 		static void Mirror(string from, string to)
 		{
-			if (System.IO.Directory.Exists(to)) System.IO.Directory.Delete(to, true);
+			if (Directory.Exists(to)) Directory.Delete(to, true);
 			CopyTree(from, to);
 			Debug.Log($"[WebHost] build mirrored into {to}/");
 		}
 
+		// A folder, whole, without what never ships: the debug-only folder, dot files and folders (.git, .DS_Store, ...), node_modules
+		static bool Ships(string path)
+		{
+			string name = Path.GetFileName(path);
+			return !name.StartsWith(".") && !name.EndsWith("_DoNotShip") && name != "node_modules";
+		}
+
 		static void CopyTree(string from, string to)
 		{
-			System.IO.Directory.CreateDirectory(to);
-			foreach (var f in System.IO.Directory.GetFiles(from)) if (System.IO.Path.GetFileName(f) != ".DS_Store") System.IO.File.Copy(f, System.IO.Path.Combine(to, System.IO.Path.GetFileName(f)), true);
-			foreach (var d in System.IO.Directory.GetDirectories(from)) if (!d.EndsWith("_DoNotShip")) CopyTree(d, System.IO.Path.Combine(to, System.IO.Path.GetFileName(d)));
+			Directory.CreateDirectory(to);
+			foreach (var f in Directory.GetFiles(from).Where(Ships)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+			foreach (var d in Directory.GetDirectories(from).Where(Ships)) CopyTree(d, Path.Combine(to, Path.GetFileName(d)));
 		}
-}
+
+		// A folder's contents into a zip (what ships only), the folder's files at the zip's top
+		static void Zip(string from, string zipPath)
+		{
+			if (File.Exists(zipPath)) File.Delete(zipPath);
+			string root = Path.GetFullPath(from);
+			using (var zip = new ZipArchive(File.Create(zipPath), ZipArchiveMode.Create))
+				AddTree(zip, root, root);
+			Debug.Log($"[WebHost] {from} zipped: {zipPath} ({new FileInfo(zipPath).Length / (1024 * 1024)} MB)");
+		}
+
+		static void AddTree(ZipArchive zip, string root, string folder)
+		{
+			foreach (var f in Directory.GetFiles(folder).Where(Ships))
+			{
+				var entry = zip.CreateEntry(f.Substring(root.Length + 1).Replace('\\', '/'), CompressionLevel.Optimal);
+				using (var to = entry.Open())
+				using (var file = File.OpenRead(f))
+					file.CopyTo(to);
+			}
+			foreach (var d in Directory.GetDirectories(folder).Where(Ships)) AddTree(zip, root, d);
+		}
+	}
 }

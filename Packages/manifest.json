@@ -13,7 +13,7 @@
     "com.immersivegamebox.tools.elevenlabs": "https://github.com/electricplaybox/igb-tools-elevenlabs.git?path=/Assets/Package#0.3.1",
     "com.immersivegamebox.tools.ffmpeg": "https://github.com/electricplaybox/igb-tools-ffmpeg.git?path=/Assets/Package#0.2.0",
     "com.immersivegamebox.tools.gridly": "https://github.com/electricplaybox/igb-tools-gridly.git?path=/Assets/Package#1.10.3",
-    "com.immersivegamebox.webhost": "https://github.com/electricplaybox/igb-web-host.git?path=/unity/com.igb.webhost#main",
+    "com.immersivegamebox.webhost": "file:../../igb-web-host/unity/com.igb.webhost",
     "com.nonatomic.uitable": "https://www.pkglnk.dev/uitable.git",
     "com.svermeulen.extenject": "https://github.com/starikcetin/Extenject.git#upm",
     "com.unity.2d.pixel-perfect": "5.1.1",
