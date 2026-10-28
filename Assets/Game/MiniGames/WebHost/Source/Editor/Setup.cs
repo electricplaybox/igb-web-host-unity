@@ -159,7 +159,7 @@ namespace IGB.WebHost.EditorTools
 		{
 			foreach (var f in Directory.GetFiles(folder).Where(Ships))
 			{
-				var entry = zip.CreateEntry(f.Substring(root.Length + 1).Replace('\\', '/'), CompressionLevel.Optimal);
+				var entry = zip.CreateEntry(f.Substring(root.Length + 1).Replace('\\', '/'), System.IO.Compression.CompressionLevel.Optimal);
 				using (var to = entry.Open())
 				using (var file = File.OpenRead(f))
 					file.CopyTo(to);
