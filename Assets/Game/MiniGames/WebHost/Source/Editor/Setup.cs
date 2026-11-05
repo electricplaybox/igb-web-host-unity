@@ -117,10 +117,36 @@ namespace IGB.WebHost.EditorTools
 			bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
 			Debug.Log($"[WebHost] Windows build: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB, {Scenes().Length} scenes -> {path}");
 			if (!ok) Fail();
+			if (ok && !CopyConfig(Path.GetDirectoryName(path))) { Fail(); return false; }
 			// (no package left over from an earlier build: the container's is only ever the one just made)
 			string stale = Path.Combine(StreamingAssets(Path.GetDirectoryName(path)), PACKAGE);
 			if (ok && Directory.Exists(stale)) Directory.Delete(stale, true);
 			return ok;
+		}
+
+		// The SDK's config next to the exe, as the build tool's CopyConfigDataBuildAction does: BuildPlayer alone skips
+		// it, and without InitialConfig.json (which adds the pod's c:/epb/games/config) and the flavour folders
+		// (DefaultFlavor/GameConfig.json ...) a build panics on missing config
+		static bool CopyConfig(string buildFolder)
+		{
+			string guid = AssetDatabase.FindAssets("t:GameboxInit").FirstOrDefault();
+			if (guid == null) { Debug.LogError("[WebHost] no GameboxInit asset: can't find the config to copy"); return false; }
+
+			var init = AssetDatabase.LoadMainAssetAtPath(AssetDatabase.GUIDToAssetPath(guid));
+			string configDir = new SerializedObject(init).FindProperty("_baseConfigDirectory")?.stringValue;
+			if (string.IsNullOrEmpty(configDir) || !Directory.Exists(configDir)) { Debug.LogError($"[WebHost] GameboxInit's config folder '{configDir}' doesn't exist"); return false; }
+
+			int copied = 0;
+			foreach (var file in Directory.EnumerateFiles(configDir, "*.json", SearchOption.AllDirectories))
+			{
+				string target = Path.Combine(buildFolder, Path.GetRelativePath(configDir, file));
+				Directory.CreateDirectory(Path.GetDirectoryName(target));
+				File.Copy(file, target, true);
+				copied++;
+			}
+
+			Debug.Log($"[WebHost] {copied} config files from {configDir} -> {buildFolder}");
+			return copied > 0;
 		}
 
 		// The Windows build, whole, into GameboxBuild/ (kept in the repo, in LFS): replaced each time, without the debug-only folder

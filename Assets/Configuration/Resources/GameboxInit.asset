@@ -20,6 +20,7 @@ MonoBehaviour:
   _prefabList: []
   _defaultGameFlavor: {fileID: 11400000, guid: 9b6a81e95707a3d4c9b579ae09d5d4d0, type: 2}
   _availableGameFlavors:
+  - {fileID: 11400000, guid: 524babae42004fb8a38d6c738063d8a7, type: 2}
   - {fileID: 11400000, guid: eaab1df87842c1d468e3e1e3aed19bfe, type: 2}
   - {fileID: 11400000, guid: 8eb76ba8bb7600844887382d2f770c41, type: 2}
   - {fileID: 11400000, guid: 5c06ccc8ad0fa69419270212c1db9531, type: 2}
