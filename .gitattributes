@@ -94,3 +94,4 @@ Assets/Plugins/FMOD/**/Info.plist binary
 
 # The gamebox build, kept whole (every file of it in LFS)
 GameboxBuild/** filter=lfs diff=lfs merge=lfs -text
+Assets/Plugins/Vuplex/WebView/Standalone/Mac/Plugins/VuplexWebViewMac.bundle/Contents/Frameworks/Vuplex[[:space:]]WebView.app/** filter=lfs diff=lfs merge=lfs -text

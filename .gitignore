@@ -127,3 +127,7 @@ Assets/GameboxEditorControllerState.asset.meta
 /[Aa]ssets/StreamingAssets/IGBWebHost/
 /[Aa]ssets/StreamingAssets/IGBWebHost.meta
 .DS_Store
+
+# Vuplex's Mac Chromium helper is an .app inside its plugin bundle: keep it (without it Vuplex can't start on a Mac)
+!/Assets/Plugins/Vuplex/**/*.app
+!/Assets/Plugins/Vuplex/**/*.app/**
