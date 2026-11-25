@@ -7,8 +7,7 @@
         "GUID:d12f5718d357b194a828bbb4556e5242"
     ],
     "includePlatforms": [
-        "Editor",
-        "macOSStandalone"
+        "Editor"
     ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
