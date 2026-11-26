@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -15,7 +15,6 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Serialization;
-using UnityEngine.XR;
 using Vuplex.WebView.Internal;
 
 namespace Vuplex.WebView {
@@ -87,14 +86,14 @@ namespace Vuplex.WebView {
         /// Important notes:
         /// <list type="bullet">
         ///   <item>
-        ///     Native 2D Mode is only supported for 3D WebView for Android (non-Gecko) and 3D WebView for iOS.
+        ///     Native 2D Mode is only supported for Android (non-Gecko), iOS, macOS WebKit, WebGL, and UWP.
         ///     For other packages, the default render mode is used instead.
         ///   </item>
         ///   <item>Native 2D Mode requires that the canvas's render mode be set to "Screen Space - Overlay".</item>
         /// </list>
         /// </remarks>
-        [Label("Native 2D Mode (Android, iOS, WebGL, and UWP only)")]
-        [Tooltip("Native 2D Mode positions a native 2D webview in front of the Unity game view instead of rendering web content as a texture in the Unity scene. Native 2D Mode provides better performance on iOS and UWP, because the default mode of rendering web content to a texture is slower. \n\nImportant notes:\n• Native 2D Mode is only supported for Android (non-Gecko), iOS, WebGL, and UWP. For the other 3D WebView packages, the default render mode is used instead.\n• Native 2D Mode requires that the canvas's render mode be set to \"Screen Space - Overlay\".")]
+        [Label("Native 2D Mode (Android, iOS, macOS WebKit, WebGL, & UWP only)")]
+        [Tooltip("Native 2D Mode positions a native 2D webview in front of the Unity game view instead of rendering web content as a texture in the Unity scene. Native 2D Mode provides better performance on iOS and UWP, because the default mode of rendering web content to a texture is slower. \n\nImportant notes:\n• Native 2D Mode is only supported for Android (non-Gecko), iOS, macOS WebKit, WebGL, and UWP. For the other 3D WebView packages, the default render mode is used instead.\n• Native 2D Mode requires that the canvas's render mode be set to \"Screen Space - Overlay\".")]
         [HideInInspector]
         [Header("Platform-specific")]
         public bool Native2DModeEnabled;
@@ -110,6 +109,7 @@ namespace Vuplex.WebView {
         /// <list type="bullet">
         ///   <item>3D WebView for Android (non-Gecko)</item>
         ///   <item>3D WebView for iOS</item>
+        ///   <item>3D WebView for visionOS</item>
         /// </list>
         /// </remarks>
         /// <remarks>
@@ -117,13 +117,10 @@ namespace Vuplex.WebView {
         /// but you can use Unity's [TouchScreenKeyboard](https://docs.unity3d.com/ScriptReference/TouchScreenKeyboard.html)
         /// API to show the keyboard and then send typed characters to the webview like described in [this article](https://support.vuplex.com/articles/how-to-use-a-third-party-keyboard).
         /// </remarks>
-        /// <remarks>
-        /// On iOS, disabling the keyboard for one webview disables it for all webviews.
-        /// </remarks>
         /// <seealso cref="IWithNativeOnScreenKeyboard"/>
         /// <seealso cref="KeyboardEnabled"/>
-        [Label("Native On-Screen Keyboard (Android and iOS only)")]
-        [Tooltip("Determines whether the operating system's native on-screen keyboard is automatically shown when a text input in the webview is focused. The native on-screen keyboard is only supported for the following packages:\n• 3D WebView for Android (non-Gecko)\n• 3D WebView for iOS")]
+        [Label("Native On-Screen Keyboard (Android, iOS, & visionOS only)")]
+        [Tooltip("Determines whether the operating system's native on-screen keyboard is automatically shown when a text input in the webview is focused. The native on-screen keyboard is only supported for the following packages:\n• 3D WebView for Android (non-Gecko)\n• 3D WebView for iOS\n• 3D WebView for visionOS")]
         public bool NativeOnScreenKeyboardEnabled = true;
 
         /// <summary>
@@ -137,10 +134,10 @@ namespace Vuplex.WebView {
         /// of making web content appear larger. Setting a higher resolution increases
         /// the pixel density, but has the effect of making content appear smaller.
         /// For more information on scaling web content, see
-        /// [this support article](https://support.vuplex.com/articles/how-to-scale-web-content).
+        /// <see href="https://support.vuplex.com/articles/how-to-scale-web-content">this support article</see>.
         /// </para>
         /// <para>
-        /// When running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode), the Resolution field
+        /// When running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>, the Resolution field
         /// isn't used because the device's native resolution is used instead. So, the Resolution field's value is inaccurate and changes to it are ignored.
         /// </para>
         /// </remarks>
@@ -151,7 +148,7 @@ namespace Vuplex.WebView {
         /// </code>
         /// </example>
         [Label("Resolution (px / Unity unit)")]
-        [Tooltip("You can change this to make web content appear larger or smaller. Note that This property is ignored when running in Native 2D Mode.")]
+        [Tooltip("You can change this to make web content appear larger or smaller. Note that this property is ignored when running in Native 2D Mode.")]
         [HideInInspector]
         [FormerlySerializedAs("InitialResolution")]
         public float Resolution = 1;
@@ -160,7 +157,7 @@ namespace Vuplex.WebView {
         /// Determines the scroll sensitivity. The default sensitivity for CanvasWebViewPrefab is `15`.
         /// </summary>
         /// <remarks>
-        /// This property is ignored when running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode).
+        /// This property is ignored when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.
         /// </remarks>
         [HideInInspector]
         [Tooltip("Determines the scroll sensitivity. Note that This property is ignored when running in Native 2D Mode.")]
@@ -273,6 +270,11 @@ namespace Vuplex.WebView {
         Canvas _canvas {
             get {
                 if (_canvasGetter == null) {
+                    if (!isActiveAndEnabled) {
+                        // The prefab was disabled during initialization; return null so CachingGetter's call to
+                        // StartCoroutine() doesn't throw an exception.
+                        return null;
+                    }
                     _canvasGetter = new CachingGetter<Canvas>(GetComponentInParent<Canvas>, 1, this);
                 }
                 return _canvasGetter.GetValue();
@@ -347,7 +349,6 @@ namespace Vuplex.WebView {
             _rectTransform.GetWorldCorners(worldCorners);
             var topLeftCorner = worldCorners[1];
             var bottomRightCorner = worldCorners[3];
-
             if (canvas.renderMode != RenderMode.ScreenSpaceOverlay) {
                 var camera = canvas.worldCamera;
                 if (camera == null) {
@@ -360,8 +361,8 @@ namespace Vuplex.WebView {
             }
             var x = topLeftCorner.x;
             var y = Screen.height - topLeftCorner.y;
-            var width = bottomRightCorner.x - topLeftCorner.x;
-            var height = topLeftCorner.y - bottomRightCorner.y;
+            var width = Math.Abs(bottomRightCorner.x - topLeftCorner.x);
+            var height = Math.Abs(topLeftCorner.y - bottomRightCorner.y);
             var scaleFactor = _getScreenSpaceScaleFactor();
             if (scaleFactor != 1f) {
                 x *= scaleFactor;
@@ -411,12 +412,6 @@ namespace Vuplex.WebView {
             return 1f;
         }
 
-        protected override ViewportMaterialView _getVideoLayer() {
-
-            var obj = transform.Find("VideoLayer");
-            return obj == null ? null : obj.GetComponent<ViewportMaterialView>();
-        }
-
         protected override ViewportMaterialView _getView() {
 
             var obj = transform.Find("CanvasWebViewPrefabView");
@@ -443,7 +438,13 @@ namespace Vuplex.WebView {
                 if (_logErrorIfSizeIsInvalid(rect.size)) {
                     return;
                 }
+                var legacyVideoLayer = transform.Find("VideoLayer");
+                if (legacyVideoLayer != null) {
+                    // This prefab instance has the old fallback video layer that is no longer part of the prefab.
+                    Destroy(legacyVideoLayer.gameObject);
+                }
                 await _initBase(rect, preferNative2DMode);
+                _logEventCameraWarningIfNeeded();
             } catch (Exception exception) {
                 // Catch any exceptions that occur during initialization because
                 // some applications terminate the application on uncaught exceptions.
@@ -466,6 +467,17 @@ namespace Vuplex.WebView {
                 return true;
             }
             return false;
+        }
+
+        void _logEventCameraWarningIfNeeded() {
+
+            var canvas = _canvas;
+            if (canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay || _getNative2DWebViewIfActive() != null) {
+                return;
+            }
+            if (canvas.worldCamera == null) {
+                WebViewLogger.LogWarning($"The CanvasWebViewPrefab is unable to detect clicking or scrolling through Unity's event system because the Canvas's \"Event Camera\" isn't set. To fix this, please set the Canvas's \"Event Camera\" to the scene's main camera. For more details, see <em>https://support.vuplex.com/articles/clicking</em>");
+            }
         }
 
         void _logNative2DModeWarning(string message) {
@@ -512,14 +524,6 @@ namespace Vuplex.WebView {
             return true;
         }
 
-        protected override void _setVideoLayerPosition(Rect videoRect) {
-
-            var videoRectTransform = _videoLayer.transform as RectTransform;
-            // Use Vector2.Scale() because Vector2 * Vector2 isn't supported in Unity 2017.
-            videoRectTransform.anchoredPosition = Vector2.Scale(Vector2.Scale(videoRect.position, _rectTransform.rect.size), new Vector2(1, -1));
-            videoRectTransform.sizeDelta = Vector2.Scale(videoRect.size, _rectTransform.rect.size);
-        }
-
         bool _sizeIsInvalid(Vector2 size) => !(size.x > 0f && size.y > 0f);
 
         void Start() => _initCanvasPrefab();
@@ -559,8 +563,8 @@ namespace Vuplex.WebView {
         // Deprecated in v4.0.
         [Obsolete("CanvasWebViewPrefab.InitialResolution is now deprecated. Please use CanvasWebViewPrefab.Resolution instead.")]
         public float InitialResolution {
-            get { return Resolution; }
-            set { Resolution = value; }
+            get => Resolution;
+            set => Resolution = value;
         }
     #endregion
     }

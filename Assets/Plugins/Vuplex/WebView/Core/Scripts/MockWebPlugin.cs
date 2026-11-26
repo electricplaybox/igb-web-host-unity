@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -20,7 +20,7 @@ namespace Vuplex.WebView {
     /// <summary>
     /// Mock IWebPlugin implementation used for running in the Unity editor.
     /// </summary>
-    class MockWebPlugin : IWebPlugin {
+    public class MockWebPlugin : IWebPlugin {
 
         public ICookieManager CookieManager { get; } = MockCookieManager.Instance;
 

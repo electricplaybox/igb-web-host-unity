@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -11,6 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+using System;
 using UnityEngine;
 
 namespace Vuplex.WebView.Internal {
@@ -21,52 +22,25 @@ namespace Vuplex.WebView.Internal {
     public class ViewportMaterialView : MonoBehaviour {
 
         public virtual Material Material {
-            get {
-                return GetComponent<Renderer>().sharedMaterial;
-            }
-            set {
-                // Use sharedMaterial instead of material, because the latter creates copies
-                // that are hard to destroy properly.
-                GetComponent<Renderer>().sharedMaterial = value;
-            }
+            get => GetComponent<Renderer>().sharedMaterial;
+            // Use sharedMaterial instead of material, because the latter creates copies
+            // that are hard to destroy properly.
+            set => GetComponent<Renderer>().sharedMaterial = value;
         }
 
         /// <summary>
         /// The view's texture, which is `null` until the material has been set.
         /// </summary>
         public virtual Texture Texture {
-            get {
-                return GetComponent<Renderer>().sharedMaterial.mainTexture;
-            }
-            set {
-                GetComponent<Renderer>().sharedMaterial.mainTexture = value;
-            }
+            get => GetComponent<Renderer>().sharedMaterial.mainTexture;
+            set => GetComponent<Renderer>().sharedMaterial.mainTexture = value;
         }
 
-        public virtual void SetCropRect(Rect rect) {
+        public void SetFallbackVideoRect(Rect rect) => this.Material.SetVector("_FallbackVideoRect", _toVector(rect));
 
-            GetComponent<Renderer>().sharedMaterial.SetVector("_CropRect", _rectToVector(rect));
-        }
+        public void SetFallbackVideoTexture(Texture2D texture) => this.Material.SetTexture("_FallbackVideoTexture", texture);
 
-        public virtual void SetCutoutRect(Rect rect) {
-
-            var rectVector = _rectToVector(rect);
-            if (rect != new Rect(0, 0, 1, 1)) {
-                // Make the actual cutout slightly smaller (2% shorter and 2% skinnier) so that
-                // the gap between the video layer and the viewport isn't visible.
-                // This is only done if the rect doesn't cover the entire view, because
-                // the Keyboard component uses a rect cutout of the entire view for Android Gecko.
-                var onePercentOfWidth = rect.width * 0.01f;
-                var onePercentOfHeight = rect.height * 0.01f;
-                rectVector = new Vector4(
-                    rectVector.x + onePercentOfWidth,
-                    rectVector.y + onePercentOfHeight,
-                    rectVector.z - 2 * onePercentOfWidth,
-                    rectVector.w - 2 * onePercentOfHeight
-                );
-            }
-            GetComponent<Renderer>().sharedMaterial.SetVector("_VideoCutoutRect", rectVector);
-        }
+        public void SetRenderBlackAsTransparent(bool enabled) => this.Material.SetFloat("_RenderBlackAsTransparent", enabled ? 1f : 0f);
 
         protected void Awake() {
 
@@ -83,6 +57,10 @@ namespace Vuplex.WebView.Internal {
             }
         }
 
-        Vector4 _rectToVector(Rect rect) => new Vector4(rect.x, rect.y, rect.width, rect.height);
+        Vector4 _toVector(Rect rect) => new Vector4(rect.x, rect.y, rect.width, rect.height);
+
+        // Removed in v4.11.
+        [Obsolete("ViewportMaterialView.SetCutoutRect() has been replaced with ViewportMaterialView.SetRenderBlackAsTransparent(). Please call SetRenderBlackAsTransparent(true) instead.", true)]
+        public void SetCutoutRect(Rect rect) {}
     }
 }

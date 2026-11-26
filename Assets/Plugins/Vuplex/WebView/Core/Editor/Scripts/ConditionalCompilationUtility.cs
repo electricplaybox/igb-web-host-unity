@@ -7,6 +7,8 @@
 * - Updated ForEachAssembly() to catch TypeLoadException in addition to ReflectionTypeLoadException.
 * - Made it so that if an optional dependency is removed, the scripting symbol for it is removed.
 * - Made it so that the legacy VUPLEX_CCU scripting symbol previously used by this script is automatically removed from the project.
+* - Made it so that for Unity 6.5 and newer, CurrentAssemblies.GetLoadedAssemblies() is used instead of AppDomain.CurrentDomain.GetAssemblies()
+*   (Unity 6.5 and newer logs a warning about this otherwise).
 *
 * Unity Companion License 1.0 ("License")
 * Copyright (C) 2017-2018 Unity Technologies ApS ("Unity")
@@ -40,6 +42,7 @@
 * 10. Governing Law and Venue. This License is governed by and construed in accordance with the laws of Denmark, except for its conflict of laws rules; the United Nations Convention on Contracts for the International Sale of Goods will not apply. If you reside (or your principal place of business is) within the United States, you and Unity agree to submit to the personal and exclusive jurisdiction of and venue in the state and federal courts located in San Francisco County, California concerning any dispute arising out of this License ("Dispute"). If you reside (or your principal place of business is) outside the United States, you and Unity agree to submit to the personal and exclusive jurisdiction of and venue in the courts located in Copenhagen, Denmark concerning any Dispute.
 */
 #if UNITY_EDITOR
+#pragma warning disable CS0618
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -200,7 +203,13 @@ namespace Vuplex.WebView.ConditionalCompilation
 
         static void ForEachAssembly(Action<Assembly> callback)
         {
-            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            #if UNITY_6000_5_OR_NEWER
+                // Unity 6.5 or newer logs a warning when using CurrentDomain.GetAssemblies() and advises using
+                // this API instead.
+                var assemblies = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
+            #else
+                var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            #endif
             foreach (var assembly in assemblies)
             {
                 try

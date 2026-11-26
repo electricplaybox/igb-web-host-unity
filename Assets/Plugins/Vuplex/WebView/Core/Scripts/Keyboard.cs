@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -66,7 +66,7 @@ namespace Vuplex.WebView {
         /// };
         /// </code>
         /// </example>
-        public WebViewPrefab WebViewPrefab { get { return (WebViewPrefab)_webViewPrefab; }}
+        public WebViewPrefab WebViewPrefab { get => (WebViewPrefab)_webViewPrefab; }
 
         /// <summary>
         /// Creates an instance using the default width and height.
@@ -134,8 +134,8 @@ namespace Vuplex.WebView {
         // Added in v3.12, deprecated in v4.0.
         [Obsolete("Keyboard.InitialResolution is now deprecated. Please use Keyboard.Resolution instead.")]
         public float InitialResolution {
-            get { return Resolution; }
-            set { Resolution = value; }
+            get => Resolution;
+            set => Resolution = value;
         }
     }
 }

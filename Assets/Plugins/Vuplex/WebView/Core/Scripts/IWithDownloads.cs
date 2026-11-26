@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -19,7 +19,7 @@ namespace Vuplex.WebView {
     /// An interface implemented by a webview if it supports file downloads.
     /// </summary>
     /// <remarks>
-    /// When downloads are enabled enabled, files are downloaded to Application.temporaryCachePath, but you can move them to a different
+    /// When downloads are enabled, files are downloaded to Application.temporaryCachePath, but the application can move them to a different
     /// location after they finish downloading.
     /// </remarks>
     /// <remarks>

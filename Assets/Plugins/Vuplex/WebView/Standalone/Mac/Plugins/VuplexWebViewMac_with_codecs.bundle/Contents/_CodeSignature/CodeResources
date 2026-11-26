@@ -10,7 +10,7 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			QdOA7eCFq6m/tdeNb5MfAZNEU9c=
+			/Q4Moud7TUnQqRgedmSFCYdXWLY=
 			</data>
 			<key>requirement</key>
 			<string>identifier "org.cef.cefclient" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = TCEGPL5UA7</string>

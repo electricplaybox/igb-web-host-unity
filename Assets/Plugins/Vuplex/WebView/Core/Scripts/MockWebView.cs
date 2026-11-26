@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -334,7 +334,7 @@ namespace Vuplex.WebView {
 
         void _handlePageLoad(string url) {
 
-            UrlChanged?.Invoke(this, new UrlChangedEventArgs(url, UrlActionType.Load));
+            UrlChanged?.Invoke(this, new UrlChangedEventArgs(url));
             LoadProgressChanged?.Invoke(this, new ProgressChangedEventArgs(ProgressChangeType.Started, 0));
             LoadProgressChanged?.Invoke(this, new ProgressChangedEventArgs(ProgressChangeType.Finished, 1));
             _pageLoadFinishedTaskSource?.SetResult(true);
@@ -400,7 +400,7 @@ namespace Vuplex.WebView {
         public void SetResolution(float pixelsPerUnityUnit) {}
 
         [Obsolete(ObsoletionMessages.SizeInPixels)]
-        public Vector2 SizeInPixels { get { return (Vector2)Size; }}
+        public Vector2 SizeInPixels { get => (Vector2)Size; }
 
         [Obsolete(ObsoletionMessages.VideoRectChanged, true)]
         public event EventHandler<EventArgs<Rect>> VideoRectChanged;

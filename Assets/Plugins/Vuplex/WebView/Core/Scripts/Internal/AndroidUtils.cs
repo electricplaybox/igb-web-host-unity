@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -35,6 +35,18 @@ namespace Vuplex.WebView.Internal {
             }
         }
 
+        // If code calls _callInstanceMethod() with a null second parameter to pass a null Java object reference,
+        // the args parameter itself ends up being a null array (as opposed to an array containing null).
+        // This method converts the null args array to an array containing null because otherwise
+        // AndroidJavaObject.Call() will ignore the parameter completely.
+        public static object[] ConvertNullArgsIfNeeded(object[] args) {
+
+            if (args == null) {
+                return new object[] { null };
+            }
+            return args;
+        }
+
         public static Material CreateAndroidMaterial() {
 
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Vulkan) {
@@ -44,18 +56,6 @@ namespace Vuplex.WebView.Internal {
             return new Material(Resources.Load<Material>("AndroidWebMaterial"));
         }
 
-        public static byte[] ConvertFromJavaByteArray(AndroidJavaObject arrayObject) {
-
-            // Unity 2019.1 and newer logs a warning that converting from byte[] is obsolete
-            // but older versions are incapable of converting from sbyte[].
-            #if UNITY_2019_1_OR_NEWER
-                return (byte[])(Array)AndroidJNIHelper.ConvertFromJNIArray<sbyte[]>(arrayObject.GetRawObject());
-            #else
-                return AndroidJNIHelper.ConvertFromJNIArray<byte[]>(arrayObject.GetRawObject());
-            #endif
-        }
-
-
         public static bool DeviceIsMetaQuest() {
 
             // Note: this method used to use deviceName, but its value may be "<unknown>" in some cases.
@@ -63,6 +63,7 @@ namespace Vuplex.WebView.Internal {
             return SystemInfo.deviceModel.Contains("Quest");
         }
 
+        // Note: Unity 6 added an API for this: https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Android.AndroidApplication.InvokeOnUIThread.html
         public static void RunOnAndroidUIThread(Action function) {
 
             _getActivity().Call("runOnUiThread", new AndroidJavaRunnable(function));

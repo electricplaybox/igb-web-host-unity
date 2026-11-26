@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -11,6 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+#pragma warning disable CS0414
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -20,14 +21,17 @@ using Vuplex.WebView.Internal;
 
 namespace Vuplex.WebView {
 
-    public abstract class BaseWebViewPrefab : MonoBehaviour {
+    #if UNITY_6000_5_OR_NEWER
+        [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    #endif
+    public abstract partial class BaseWebViewPrefab : MonoBehaviour {
 
         /// <summary>
         /// Indicates that the prefab was clicked. Note that the prefab automatically
         /// calls IWebView.Click() for you.
         /// </summary>
         /// <remarks>
-        /// This event is not supported when running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode).
+        /// This event is not supported when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.
         /// </remarks>
         /// <example>
         /// <code>
@@ -60,7 +64,7 @@ namespace Vuplex.WebView {
         /// calls IWebView.Scroll() for you.
         /// </summary>
         /// <remarks>
-        /// This event is not supported when running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode).
+        /// This event is not supported when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.
         /// </remarks>
         /// <example>
         /// webViewPrefab.Scrolled += (sender, eventArgs) => {
@@ -70,10 +74,47 @@ namespace Vuplex.WebView {
         public virtual event EventHandler<ScrolledEventArgs> Scrolled;
 
         /// <summary>
+        /// For Windows and macOS, gets the webview's AudioSource if it was enabled with AudioSourceEnabled, or null otherwise.
+        /// </summary>
+        /// <example>
+        /// <code>
+        /// webViewPrefab.AudioSourceEnabled = true;
+        /// await webViewPrefab.WaitUntilInitialized();
+        /// // Enable 3D spatial audio for the webview.
+        /// // The default is 2D audio (spatialBlend = 0f).
+        /// webViewPrefab.AudioSource.spatialBlend = 1f;
+        /// </code>
+        /// </example>
+        public AudioSource AudioSource { get => _webAudioSource == null ? null : _webAudioSource.AudioSource; }
+
+        /// <summary>
+        /// For Windows and macOS, sets whether the webview's audio is played through Unity as an AudioSource. The default is `false`, in which
+        /// case audio is output directly to the system instead of being routed through Unity because that is more efficient.
+        /// When set to `true`, the webview's audio is routed through Unity and played through an AudioSource attached to
+        /// the prefab, which is accessible to scripts via the WebViewPrefab.AudioSource property.
+        /// AudioSourceEnabled is only supported by 3D WebView for Windows and macOS. On other platforms, webview audio can only
+        /// be output directly to the system and cannot be routed through Unity.
+        /// </summary>
+        /// <remarks>
+        /// If the user is running Windows on macOS via a <see href="https://www.parallels.com">Parallels virtual machine</see>,
+        /// Chromium is unable to capture audio stream data.  As a result, the AudioSource will not output audio
+        /// and the webview will effectively be muted. To avoid audio from being muted in this scenario, your app
+        /// can use a script to detect when it's running in Parallels and then disable AudioSource support, like this:
+        /// <code>
+        /// if (SystemInfo.deviceModel.Contains("Parallels Virtual Platform")) {
+        ///     yourWebViewPrefab.AudioSourceEnabled = false;
+        /// }
+        /// </code>
+        /// </remarks>
+        [Label("Output Audio as AudioSource (Windows & macOS only)")]
+        [Tooltip("(Windows and macOS only) Sets whether the webview's audio is played through Unity as an AudioSource. This is disabled by default, in which case audio is output directly to the system instead of being routed through Unity because that is more efficient. When enabled, the webview's audio is routed through Unity and played through an AudioSource attached to the prefab, which is accessible to scripts via the WebViewPrefab.AudioSource property.")]
+        public bool AudioSourceEnabled;
+
+        /// <summary>
         /// Determines whether clicking is enabled. The default is `true`.
         /// </summary>
         /// <remarks>
-        /// This property is ignored when running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode).
+        /// This property is ignored when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.
         /// </remarks>
         public bool ClickingEnabled = true;
 
@@ -83,7 +124,7 @@ namespace Vuplex.WebView {
         /// The default is `true`. CursorIconsEnabled is currently only supported by 3D WebView for Windows and macOS.
         /// </summary>
         /// <seealso cref="IWithCursorType"/>
-        [Label("Cursor Icons Enabled (Windows and macOS only)")]
+        [Label("Cursor Icons Enabled (Windows & macOS only)")]
         [Tooltip("(Windows and macOS only) Sets whether the mouse cursor icon is automatically updated based on interaction with the web page. For example, hovering over a link causes the mouse cursor icon to turn into a pointer hand.")]
         public bool CursorIconsEnabled = true;
 
@@ -93,7 +134,7 @@ namespace Vuplex.WebView {
         /// <remarks>
         /// Important notes:
         /// <list type="bullet">
-        ///   <item>This property is ignored when running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode).</item>
+        ///   <item>This property is ignored when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.</item>
         ///   <item>
         ///     For information on the limitations of drag interactions on iOS and UWP, please see
         ///     [this article](https://support.vuplex.com/articles/hover-and-drag-limitations).
@@ -122,7 +163,7 @@ namespace Vuplex.WebView {
         ///     the distance that the pointer must drag before it triggers
         ///     a drag within the page.
         ///   </item>
-        ///   <item>This property is ignored when running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode).</item>
+        ///   <item>This property is ignored when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.</item>
         /// </list>
         /// </remarks>
         [Label("Drag Threshold (px)")]
@@ -135,7 +176,7 @@ namespace Vuplex.WebView {
         /// <remarks>
         /// Important notes:
         /// <list type="bullet">
-        ///   <item>This property is ignored when running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode).</item>
+        ///   <item>This property is ignored when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.</item>
         ///   <item>
         ///     For information on the limitations of hovering on iOS and UWP, please see
         ///     [this article](https://support.vuplex.com/articles/hover-and-drag-limitations).
@@ -159,9 +200,12 @@ namespace Vuplex.WebView {
         /// <summary>
         /// Determines whether the webview automatically receives keyboard input from the native keyboard and the Keyboard prefab. The default is `true`.
         /// </summary>
+        /// <remarks>
+        /// This property is ignored when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.
+        /// </remarks>
         /// <seealso cref="NativeOnScreenKeyboardEnabled">NativeOnScreenKeyboardEnabled</seealso>
         /// <seealso href="https://support.vuplex.com/articles/keyboard">How does keyboard input work?</seealso>
-        [Tooltip("Determines whether the webview automatically receives keyboard input from the native keyboard and the Keyboard prefab.")]
+        [Tooltip("Determines whether the webview automatically receives keyboard input from the native keyboard and the Keyboard prefab. Note that this property is ignored when running in Native 2D Mode.")]
         public bool KeyboardEnabled = true;
 
         /// <summary>
@@ -175,29 +219,39 @@ namespace Vuplex.WebView {
         /// Gets or sets prefab's material.
         /// </summary>
         /// <remarks>
-        /// This property is unused when running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode).
+        /// This property is unused when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.
         /// </remarks>
         public Material Material {
-            get { return _view.Material; }
-            set { _view.Material = value; }
+            get => _view.Material;
+            set => _view.Material = value;
         }
 
         /// <summary>
         /// Sets the webview's pixel density, which is its number of physical pixels per logical pixel.
         /// The default value is `1`, but increasing it to `2` can make web content appear sharper
-        /// or less blurry on high DPI displays. PixelDensity is currently only supported by
-        /// 3D WebView for Windows and macOS.
+        /// or less blurry on high DPI displays. PixelDensity is currently only supported for
+        /// Windows, macOS, iOS, and visionOS.
         /// </summary>
+        /// <remarks>
+        /// <para>
+        /// When running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>, the PixelDensity field
+        /// isn't used because the device's native pixel density is used instead. So, the PixelDensity field's value is inaccurate and changes to it are ignored.
+        /// </para>
+        /// <para>
+        /// For the macOS WebKit plugin, increasing the pixel density is disabled by default because it negatively impacts
+        /// performance, particularly on Macs with Intel processors. However, you can override this with MacWebKitWebView.PixelDensityEnabled.
+        /// </para>
+        /// </remarks>
         /// <example>
         /// <code>
         /// // Increase the pixel density to 2 for high DPI screens.
-        /// webViewPrefab.PixelDensity = 2;
+        /// webViewPrefab.PixelDensity = 2f;
         /// </code>
         /// </example>
         /// <seealso cref="IWithPixelDensity"/>
-        [Label("Pixel Density (Windows and macOS only)")]
-        [Tooltip("(Windows and macOS only) Sets the webview's pixel density.")]
-        public float PixelDensity = 1;
+        [Label("Pixel Density (Windows, macOS, iOS, & visionOS only)")]
+        [Tooltip("(Windows, macOS, iOS, and visionOS only) Sets the webview's pixel density. Note that this property is ignored when running in Native 2D Mode.")]
+        public float PixelDensity = 1f;
 
         /// <summary>
         /// Determines whether the prefab enables remote debugging by calling Web.EnableRemoteDebugging().
@@ -212,7 +266,7 @@ namespace Vuplex.WebView {
         /// Determines whether scrolling is enabled. The default is `true`.
         /// </summary>
         /// <remarks>
-        /// This property is ignored when running in [Native 2D Mode](https://support.vuplex.com/articles/native-2d-mode).
+        /// This property is ignored when running in <see href="https://support.vuplex.com/articles/native-2d-mode">Native 2D Mode</see>.
         /// </remarks>
         public bool ScrollingEnabled = true;
 
@@ -223,13 +277,10 @@ namespace Vuplex.WebView {
         /// prevent it from initializating, for example.
         /// </summary>
         public virtual bool Visible {
-            get { return _visible; }
+            get => _visible;
             set {
                 _visible = value;
                 _view.gameObject.SetActive(value);
-                if (_videoLayerIsEnabled) {
-                    _videoLayer.gameObject.SetActive(value);
-                }
             }
         }
 
@@ -293,8 +344,6 @@ namespace Vuplex.WebView {
         /// </code>
         /// </example>
         public void Destroy() => Destroy(gameObject);
-
-        public void SetCutoutRect(Rect rect) => _view.SetCutoutRect(rect);
 
         /// <summary>
         /// Sets options that can be used to alter the webview that the prefab creates
@@ -362,6 +411,8 @@ namespace Vuplex.WebView {
             }
         }
 
+        public void SetRenderBlackAsTransparent(bool enabled) => _view.SetRenderBlackAsTransparent(enabled);
+
         /// <summary>
         /// By default, the prefab creates a new IWebView during initialization. However,
         /// you can call this method before the prefab initializes to pass it an existing,
@@ -404,16 +455,13 @@ namespace Vuplex.WebView {
         float _appliedResolution;
         [SerializeField]
         [HideInInspector]
-        ViewportMaterialView _cachedVideoLayer;
-        [SerializeField]
-        [HideInInspector]
         ViewportMaterialView _cachedView;
         IWebView _cachedWebView;
         bool _consoleMessageLoggedHandlerAttached;
         bool _dragThresholdReached;
         bool _dragToScrollClickIsPending;
         bool _hasOverriddenCursorIcon;
-        int _heightInPixels { get { return (int)(_sizeInUnityUnits.y * _appliedResolution); }}
+        int _heightInPixels { get => (int)(_sizeInUnityUnits.y * _appliedResolution); }
         bool _keyboardHasBeenEnabled;
         bool _loggedDragWarning;
         static bool _loggedHoverWarning;
@@ -422,9 +470,7 @@ namespace Vuplex.WebView {
         [HideInInspector]
         MonoBehaviour _pointerInputDetectorMonoBehaviour;
         IPointerInputDetector _pointerInputDetector {
-            get {
-                return _pointerInputDetectorMonoBehaviour as IPointerInputDetector;
-            }
+            get => _pointerInputDetectorMonoBehaviour as IPointerInputDetector;
             set {
                 var monoBehaviour = value as MonoBehaviour;
                 if (monoBehaviour == null) {
@@ -439,25 +485,6 @@ namespace Vuplex.WebView {
         Vector2 _previousMovePointerPoint;
         static bool _remoteDebuggingEnabled;
         protected Vector2 _sizeInUnityUnits;
-        protected ViewportMaterialView _videoLayer {
-            get {
-                if (_cachedVideoLayer == null) {
-                    _cachedVideoLayer = _getVideoLayer();
-                }
-                return _cachedVideoLayer;
-            }
-        }
-        bool _videoLayerIsEnabled {
-            get {
-                return _videoLayer != null && _videoLayer.gameObject.activeSelf;
-            }
-            set {
-                if (_videoLayer != null) {
-                    _videoLayer.gameObject.SetActive(value);
-                }
-            }
-        }
-        Material _videoMaterial;
         protected ViewportMaterialView _view {
             get {
                 if (_cachedView == null) {
@@ -468,11 +495,12 @@ namespace Vuplex.WebView {
         }
         Material _viewMaterial;
         bool _visible = true;
+        WebAudioSource _webAudioSource;
         protected IWebView _webViewForInitialization;
         [SerializeField]
         [HideInInspector]
         GameObject _webViewGameObject;
-        int _widthInPixels { get { return (int)(_sizeInUnityUnits.x * _appliedResolution); }}
+        int _widthInPixels { get => (int)(_sizeInUnityUnits.x * _appliedResolution); }
 
         void _attachOrDetachPointerInputDetector(IPointerInputDetector detector, bool attach) {
 
@@ -509,13 +537,13 @@ namespace Vuplex.WebView {
             // Needed for fallback video support on iOS.
             var webViewWithFallbackVideo = webView as IWithFallbackVideo;
             if (webViewWithFallbackVideo != null && !_options.disableVideo) {
-                webViewWithFallbackVideo.VideoRectChanged += (sender, eventArgs) => _setVideoRect(eventArgs.Value);
+                webViewWithFallbackVideo.VideoRectChanged += WebView_FallbackVideoRectChanged;
             }
         }
 
         void _disableHoveringIfNeeded(bool preferNative2DMode) {
 
-            #if (UNITY_IOS || UNITY_WSA) && !VUPLEX_NO_DISABLING_HOVER_FOR_PERFORMANCE
+            #if (UNITY_IOS || UNITY_VISIONOS || UNITY_WSA) && !VUPLEX_NO_DISABLING_HOVER_FOR_PERFORMANCE
                 if (!HoveringEnabled) {
                     return;
                 }
@@ -526,7 +554,7 @@ namespace Vuplex.WebView {
                 HoveringEnabled = false;
                 if (!_loggedHoverWarning) {
                     _loggedHoverWarning = true;
-                    WebViewLogger.LogWarning("WebViewPrefab.HoveringEnabled is automatically set to false by default on iOS and UWP in order to optimize performance. However, you can override this by adding the scripting symbol VUPLEX_NO_DISABLING_HOVER_FOR_PERFORMANCE in player settings. For more info, see <em>https://support.vuplex.com/articles/hover-and-drag-limitations</em>.");
+                    WebViewLogger.LogWarning("WebViewPrefab.HoveringEnabled is automatically set to false by default on iOS, visionOS, and UWP in order to optimize performance. However, you can override this by adding the scripting symbol VUPLEX_NO_DISABLING_HOVER_FOR_PERFORMANCE in player settings. For more info, see <em>https://support.vuplex.com/articles/hover-and-drag-limitations</em>.");
                 }
             #endif
         }
@@ -547,9 +575,29 @@ namespace Vuplex.WebView {
             }
         }
 
+        void _enableOrDisableAudioSourceIfNeeded(IWithAudioStream webViewWithAudioStream) {
+
+            if (webViewWithAudioStream == null) {
+                // This webview implementation doesn't support IWithAudioStream.
+                return;
+            }
+            var audioSourceEnabledValueChanged = AudioSourceEnabled != webViewWithAudioStream.AudioStreamEnabled;
+            if (!audioSourceEnabledValueChanged) {
+                return;
+            }
+            webViewWithAudioStream.SetAudioStreamEnabled(AudioSourceEnabled);
+            if (AudioSourceEnabled && _webAudioSource == null) {
+                _webAudioSource = gameObject.AddComponent<WebAudioSource>();
+                _webAudioSource.InitWithWebView(webViewWithAudioStream);
+            }
+        }
+
         void _enableOrDisableKeyboardIfNeeded() {
 
-            if (WebView != null && _keyboardHasBeenEnabled != KeyboardEnabled) {
+            // Don't call SetKeyboardEnabled() for Native 2D Mode because keyboard input is entered directly
+            // into the native webview and calling SetKeyboardEnabled() sets a CanvasWebViewPrefab.Clicked handler,
+            // which logs a warning in Native 2D Mode.
+            if (WebView != null && !_native2DModeEnabled(WebView) && _keyboardHasBeenEnabled != KeyboardEnabled) {
                 Internal.KeyboardManager.Instance.SetKeyboardEnabled(this, KeyboardEnabled);
                 _keyboardHasBeenEnabled = KeyboardEnabled;
             }
@@ -585,14 +633,11 @@ namespace Vuplex.WebView {
             return null;
         }
 
-        protected abstract ViewportMaterialView _getVideoLayer();
-
         protected abstract ViewportMaterialView _getView();
 
         void _handleTrialExpired() {
 
             _view.Material = new Material(Resources.Load<Material>("TrialExpiredMaterial"));
-            _videoLayer.gameObject.SetActive(false);
         }
 
         protected async Task _initBase(Rect rect, bool preferNative2DMode = false) {
@@ -640,21 +685,15 @@ namespace Vuplex.WebView {
                 if (_view != null) {
                     _view.gameObject.SetActive(false);
                 }
-                _videoLayerIsEnabled = false;
                 return;
             }
             // Initialize the main view.
             _viewMaterial = webView.CreateMaterial();
             _view.Material = _viewMaterial;
-
-            // Initialize the video view (iOS only).
+            // Initialize the fallback video texture (iOS only).
             var webViewWithFallbackVideo = webView as IWithFallbackVideo;
-            if (webViewWithFallbackVideo != null && webViewWithFallbackVideo.FallbackVideoEnabled) {
-                _videoMaterial = webViewWithFallbackVideo.CreateVideoMaterial();
-                _videoLayer.Material = _videoMaterial;
-                _setVideoRect(Rect.zero);
-            } else {
-                _videoLayerIsEnabled = false;
+            if (webViewWithFallbackVideo != null) {
+                _view.SetFallbackVideoTexture(webViewWithFallbackVideo.VideoTexture);
             }
         }
 
@@ -664,7 +703,6 @@ namespace Vuplex.WebView {
                 return _webViewForInitialization;
             }
             var webView = Web.CreateWebView(_options.preferredPlugins);
-
             // Enable Native 2D Mode if needed.
             var enableNative2DMode = preferNative2DMode && webView is IWithNative2DMode;
             if (enableNative2DMode) {
@@ -682,7 +720,7 @@ namespace Vuplex.WebView {
 
             _updatePixelDensityIfNeeded(webView);
 
-            // (iOS only) Enable fallback video if needed.
+            // (iOS and visionOS only) Enable fallback video if needed.
             var webViewWithFallbackVideo = webView as IWithFallbackVideo;
             if (webViewWithFallbackVideo != null && !_options.disableVideo) {
                 webViewWithFallbackVideo.SetFallbackVideoEnabled(true);
@@ -694,6 +732,9 @@ namespace Vuplex.WebView {
                 _handleTrialExpired();
                 throw ex;
             }
+
+            // (Windows and macOS only) Enable AudioSource if needed.
+            _enableOrDisableAudioSourceIfNeeded(webView as IWithAudioStream);
 
             // (Windows and macOS only) Enable cursor icons if needed.
             var webViewWithCursorType = webView as IWithCursorType;
@@ -921,10 +962,6 @@ namespace Vuplex.WebView {
                 Destroy(_viewMaterial.mainTexture);
                 Destroy(_viewMaterial);
             }
-            if (_videoMaterial != null) {
-                Destroy(_videoMaterial.mainTexture);
-                Destroy(_videoMaterial);
-            }
             if (_hasOverriddenCursorIcon) {
                 Internal.CursorHelper.SetCursorIcon(null);
                 _hasOverriddenCursorIcon = false;
@@ -948,31 +985,6 @@ namespace Vuplex.WebView {
             Scrolled?.Invoke(this, new ScrolledEventArgs(scrollDelta, point));
         }
 
-        protected abstract void _setVideoLayerPosition(Rect videoRect);
-
-        void _setVideoRect(Rect videoRect) {
-
-            if (_videoLayer == null) {
-                return;
-            }
-            _view.SetCutoutRect(videoRect);
-            _setVideoLayerPosition(videoRect);
-            // This code applies a cropping rect to the video layer's shader based on what part of the video (if any)
-            // falls outside of the viewport and therefore needs to be hidden. Note that the dimensions here are divided
-            // by the videoRect's width or height, because in the videoLayer shader, the width of the videoRect is 1
-            // and the height is 1 (i.e. the dimensions are normalized).
-            float videoRectXMin = Math.Max(0, - 1 * videoRect.x / videoRect.width);
-            float videoRectYMin = Math.Max(0, -1 * videoRect.y / videoRect.height);
-            float videoRectXMax = Math.Min(1, (1 - videoRect.x) / videoRect.width);
-            float videoRectYMax = Math.Min(1, (1 - videoRect.y) / videoRect.height);
-            var videoCropRect = Rect.MinMaxRect(videoRectXMin, videoRectYMin, videoRectXMax, videoRectYMax);
-            if (videoCropRect == new Rect(0, 0, 1, 1)) {
-                // The entire video rect fits within the viewport, so set the cropt rect to zero to disable it.
-                videoCropRect = Rect.zero;
-            }
-            _videoLayer.SetCropRect(videoCropRect);
-        }
-
         void _throwExceptionIfInitialized() {
 
             if (WebView != null) {
@@ -982,10 +994,13 @@ namespace Vuplex.WebView {
 
         protected virtual void Update() {
 
-            _updateResolutionIfNeeded();
-            _updatePixelDensityIfNeeded(WebView);
+            if (WebView != null && !_native2DModeEnabled(WebView)) {
+                _updateResolutionIfNeeded();
+                _updatePixelDensityIfNeeded(WebView);
+            }
             _enableOrDisableKeyboardIfNeeded();
             _enableConsoleMessagesIfNeeded(WebView);
+            _enableOrDisableAudioSourceIfNeeded(WebView as IWithAudioStream);
         }
 
         void _updatePixelDensityIfNeeded(IWebView webView) {
@@ -996,6 +1011,11 @@ namespace Vuplex.WebView {
             }
             try {
                 webViewWithPixelDensity.SetPixelDensity(PixelDensity);
+                // The macOS WebKit plugin implements IWithPixelDensity but ignores calls to SetPixelDensity()
+                // by default unless MacWebKitWebView.PixelDensityEnabled is set. So, if the webview ignored
+                // the call to SetPixelDensity(), we update the prefab's PixelDensity to reflect that and to
+                // prevent this method from trying to call SetPixelDensity() again on every frame.
+                PixelDensity = webViewWithPixelDensity.PixelDensity;
             } catch (ArgumentException ex) {
                 WebViewLogger.LogError(ex.ToString());
                 PixelDensity = 1;
@@ -1037,6 +1057,11 @@ namespace Vuplex.WebView {
             }
         }
 
+        void WebView_FallbackVideoRectChanged(object sender, EventArgs<Rect> eventArgs) {
+
+            _view.SetFallbackVideoRect(eventArgs.Value);
+        }
+
         void WebView_TextureChanged(object sender, EventArgs<Texture2D> eventArgs) {
 
             var oldTexture = _view.Texture;
@@ -1053,5 +1078,9 @@ namespace Vuplex.WebView {
         // Added in v3.5, removed in v3.7.
         [Obsolete("The WebViewPrefab.DragToScrollThreshold property has been removed. Please use DragThreshold instead: https://developer.vuplex.com/webview/WebViewPrefab#DragThreshold", true)]
         public float DragToScrollThreshold { get; set; }
+
+        // Removed in v4.11.
+        [Obsolete("WebViewPrefab.SetCutoutRect() has been replaced with WebViewPrefab.SetRenderBlackAsTransparent(). Please call SetRenderBlackAsTransparent(true) on the WebViewPrefab instance instead.", true)]
+        public void SetCutoutRect(Rect rect) {}
     }
 }

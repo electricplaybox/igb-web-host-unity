@@ -3,7 +3,7 @@
     "rootNamespace": "IGB.WebHost.Game",
     "references": [
         "IGB.WebHost.Runtime",
-        "Vuplex.WebView.Core"
+        "Vuplex.WebView"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

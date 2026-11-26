@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -11,15 +11,11 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-// Only define BaseWebView.cs on supported platforms to avoid IL2CPP linking
-// errors on unsupported platforms.
-#if UNITY_EDITOR || UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_ANDROID || (UNITY_IOS && !VUPLEX_OMIT_IOS) || UNITY_VISIONOS || (UNITY_WEBGL && !VUPLEX_OMIT_WEBGL) || UNITY_WSA
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -38,13 +34,15 @@ namespace Vuplex.WebView.Internal {
             add {
                 _consoleMessageLogged += value;
                 if (_consoleMessageLogged != null && _consoleMessageLogged.GetInvocationList().Length == 1) {
-                    _setConsoleMessageEventsEnabled(true);
+                    _assertValidState();
+                    _nativePlugin.SetConsoleMessageEventsEnabled(_nativeWebViewPtr, true);
                 }
             }
             remove {
                 _consoleMessageLogged -= value;
                 if (_consoleMessageLogged == null) {
-                    _setConsoleMessageEventsEnabled(false);
+                    _assertValidState();
+                    _nativePlugin.SetConsoleMessageEventsEnabled(_nativeWebViewPtr, false);
                 }
             }
         }
@@ -55,13 +53,15 @@ namespace Vuplex.WebView.Internal {
             add {
                 _focusedInputFieldChanged += value;
                 if (_focusedInputFieldChanged != null && _focusedInputFieldChanged.GetInvocationList().Length == 1) {
-                    _setFocusedInputFieldEventsEnabled(true);
+                    _assertValidState();
+                    _nativePlugin.SetFocusedInputFieldEventsEnabled(_nativeWebViewPtr, true);
                 }
             }
             remove {
                 _focusedInputFieldChanged -= value;
                 if (_focusedInputFieldChanged == null) {
-                    _setFocusedInputFieldEventsEnabled(false);
+                    _assertValidState();
+                    _nativePlugin.SetFocusedInputFieldEventsEnabled(_nativeWebViewPtr, false);
                 }
             }
         }
@@ -80,7 +80,7 @@ namespace Vuplex.WebView.Internal {
 
         public bool IsDisposed { get; protected set; }
 
-        public bool IsInitialized { get { return _initState == InitState.Initialized; }}
+        public bool IsInitialized { get => _initState == InitState.Initialized; }
 
         public List<string> PageLoadScripts { get; } = new List<string>();
 
@@ -97,7 +97,7 @@ namespace Vuplex.WebView.Internal {
             _assertValidState();
             var taskSource = new TaskCompletionSource<bool>();
             _pendingCanGoBackCallbacks.Add(taskSource.SetResult);
-            WebView_canGoBack(_nativeWebViewPtr);
+            _nativePlugin.CanGoBack(_nativeWebViewPtr);
             return taskSource.Task;
         }
 
@@ -106,7 +106,7 @@ namespace Vuplex.WebView.Internal {
             _assertValidState();
             var taskSource = new TaskCompletionSource<bool>();
             _pendingCanGoForwardCallbacks.Add(taskSource.SetResult);
-            WebView_canGoForward(_nativeWebViewPtr);
+            _nativePlugin.CanGoForward(_nativeWebViewPtr);
             return taskSource.Task;
         }
 
@@ -122,9 +122,7 @@ namespace Vuplex.WebView.Internal {
 
             _assertValidState();
             _assertPointIsWithinBounds(xInPixels, yInPixels);
-            // On most platforms, the regular Click() method doesn't steal focus,
-            // So, the default is to ignore preventStealingFocus.
-            WebView_click(_nativeWebViewPtr, xInPixels, yInPixels);
+            _nativePlugin.Click(_nativeWebViewPtr, xInPixels, yInPixels, preventStealingFocus);
         }
 
         public void Click(Vector2 normalizedPoint, bool preventStealingFocus = false) {
@@ -134,10 +132,10 @@ namespace Vuplex.WebView.Internal {
             Click(pixelsPoint.x, pixelsPoint.y, preventStealingFocus);
         }
 
-        public virtual async void Copy() {
+        public virtual void Copy() {
 
             _assertValidState();
-            GUIUtility.systemCopyBuffer = await _getSelectedText();
+            _nativePlugin.Copy(_nativeWebViewPtr);
         }
 
         public virtual Material CreateMaterial() {
@@ -151,18 +149,17 @@ namespace Vuplex.WebView.Internal {
             return material;
         }
 
-        public virtual async void Cut() {
+        public virtual void Cut() {
 
             _assertValidState();
-            GUIUtility.systemCopyBuffer = await _getSelectedText();
-            SendKey("Backspace");
+            _nativePlugin.Cut(_nativeWebViewPtr);
         }
 
         public virtual void Dispose() {
 
             _assertValidState();
             IsDisposed = true;
-            WebView_destroy(_nativeWebViewPtr);
+            _nativePlugin.Destroy(_nativeWebViewPtr);
             _nativeWebViewPtr = IntPtr.Zero;
             // To avoid a MissingReferenceException, verify that this script
             // hasn't already been destroyed prior to accessing gameObject.
@@ -181,12 +178,12 @@ namespace Vuplex.WebView.Internal {
         public virtual void ExecuteJavaScript(string javaScript, Action<string> callback) {
 
             _assertValidState();
-            string resultCallbackId = null;
+            string resultCallbackID = null;
             if (callback != null) {
-                resultCallbackId = Guid.NewGuid().ToString();
-                _pendingJavaScriptResultCallbacks[resultCallbackId] = callback;
+                resultCallbackID = Guid.NewGuid().ToString();
+                _pendingJavaScriptResultCallbacks[resultCallbackID] = callback;
             }
-            WebView_executeJavaScript(_nativeWebViewPtr, javaScript, resultCallbackId);
+            _nativePlugin.ExecuteJavaScript(_nativeWebViewPtr, javaScript, resultCallbackID);
         }
 
         public virtual Task<byte[]> GetRawTextureData() {
@@ -200,25 +197,25 @@ namespace Vuplex.WebView.Internal {
         public virtual void GoBack() {
 
             _assertValidState();
-            WebView_goBack(_nativeWebViewPtr);
+            _nativePlugin.GoBack(_nativeWebViewPtr);
         }
 
         public virtual void GoForward() {
 
             _assertValidState();
-            WebView_goForward(_nativeWebViewPtr);
+            _nativePlugin.GoForward(_nativeWebViewPtr);
         }
 
         public virtual void LoadHtml(string html) {
 
             _assertValidState();
-            WebView_loadHtml(_nativeWebViewPtr, html);
+            _nativePlugin.LoadHtml(_nativeWebViewPtr, html);
         }
 
         public virtual void LoadUrl(string url) {
 
             _assertValidState();
-            WebView_loadUrl(_nativeWebViewPtr, _transformUrlIfNeeded(url));
+            _nativePlugin.LoadUrl(_nativeWebViewPtr, _transformUrlIfNeeded(url));
         }
 
         public virtual void LoadUrl(string url, Dictionary<string, string> additionalHttpHeaders) {
@@ -229,7 +226,7 @@ namespace Vuplex.WebView.Internal {
             } else {
                 var headerStrings = additionalHttpHeaders.Keys.Select(key => $"{key}: {additionalHttpHeaders[key]}").ToArray();
                 var newlineDelimitedHttpHeaders = String.Join("\n", headerStrings);
-                WebView_loadUrlWithHeaders(_nativeWebViewPtr, _transformUrlIfNeeded(url), newlineDelimitedHttpHeaders);
+                _nativePlugin.LoadUrlWithHeaders(_nativeWebViewPtr, _transformUrlIfNeeded(url), newlineDelimitedHttpHeaders);
             }
         }
 
@@ -244,10 +241,7 @@ namespace Vuplex.WebView.Internal {
         public virtual void Paste() {
 
             _assertValidState();
-            var text = GUIUtility.systemCopyBuffer;
-            foreach (var character in text) {
-                SendKey(char.ToString(character));
-            }
+            _nativePlugin.Paste(_nativeWebViewPtr);
         }
 
         public Vector2 PointToNormalized(int xInPixels, int yInPixels) {
@@ -261,13 +255,19 @@ namespace Vuplex.WebView.Internal {
                                        .Replace("'", "\\'")
                                        .Replace("\n", "\\n")
                                        .Replace("\r", "\\r");
-            ExecuteJavaScript($"vuplex._emit('message', {{ data: '{escapedString}' }})", null);
+            ExecuteJavaScript($@"{{
+                const value = '{escapedString}';
+                const event = new Event('vuplexmessage');
+                event.value = value;
+                event.data = value;
+                window.dispatchEvent(event);
+            }}", null);
         }
 
         public virtual void Reload() {
 
             _assertValidState();
-            WebView_reload(_nativeWebViewPtr);
+            _nativePlugin.Reload(_nativeWebViewPtr);
         }
 
         public virtual void Resize(int width, int height) {
@@ -285,7 +285,7 @@ namespace Vuplex.WebView.Internal {
         public virtual void Scroll(int scrollDeltaXInPixels, int scrollDeltaYInPixels) {
 
             _assertValidState();
-            WebView_scroll(_nativeWebViewPtr, scrollDeltaXInPixels, scrollDeltaYInPixels);
+            _nativePlugin.Scroll(_nativeWebViewPtr, scrollDeltaXInPixels, scrollDeltaYInPixels);
         }
 
         public void Scroll(Vector2 normalizedScrollDelta) {
@@ -300,53 +300,31 @@ namespace Vuplex.WebView.Internal {
             _assertValidState();
             var scrollDeltaInPixels = NormalizedToPoint(normalizedScrollDelta);
             var pointInPixels = _normalizedToPointAssertValid(normalizedPoint);
-            WebView_scrollAtPoint(_nativeWebViewPtr, scrollDeltaInPixels.x, scrollDeltaInPixels.y, pointInPixels.x, pointInPixels.y);
+            _nativePlugin.ScrollAtPoint(_nativeWebViewPtr, scrollDeltaInPixels.x, scrollDeltaInPixels.y, pointInPixels.x, pointInPixels.y);
         }
 
         public virtual void SelectAll() {
 
             _assertValidState();
-            // If the focused element is an input with a select() method, then use that.
-            // Otherwise, travel up the DOM until we get to the body or a contenteditable
-            // element, and then select its contents.
-            ExecuteJavaScript(
-                @"(function() {
-                    var element = document.activeElement || document.body;
-                    while (!(element === document.body || element.getAttribute('contenteditable') === 'true')) {
-                        if (typeof element.select === 'function') {
-                            element.select();
-                            return;
-                        }
-                        element = element.parentElement;
-                    }
-                    var range = document.createRange();
-                    range.selectNodeContents(element);
-                    var selection = window.getSelection();
-                    selection.removeAllRanges();
-                    selection.addRange(range);
-                })();",
-                null
-            );
+            _nativePlugin.SelectAll(_nativeWebViewPtr);
         }
 
         public virtual void SendKey(string key) {
 
             _assertValidState();
-            WebView_sendKey(_nativeWebViewPtr, key);
+            _nativePlugin.SendKey(_nativeWebViewPtr, key);
         }
-
-        public static void SetCameraAndMicrophoneEnabled(bool enabled) => WebView_setCameraAndMicrophoneEnabled(enabled);
 
         public virtual void SetDefaultBackgroundEnabled(bool enabled) {
 
             _assertValidState();
-            WebView_setDefaultBackgroundEnabled(_nativeWebViewPtr, enabled);
+            _nativePlugin.SetDefaultBackgroundEnabled(_nativeWebViewPtr, enabled);
         }
 
         public virtual void SetFocused(bool focused) {
 
             _assertValidState();
-            WebView_setFocused(_nativeWebViewPtr, focused);
+            _nativePlugin.SetFocused(_nativeWebViewPtr, focused);
             FocusChanged?.Invoke(this, new EventArgs<bool>(focused));
         }
 
@@ -357,14 +335,14 @@ namespace Vuplex.WebView.Internal {
                 VXUtils.LogNative2DModeWarning("SetRenderingEnabled");
                 return;
             }
-            WebView_setRenderingEnabled(_nativeWebViewPtr, enabled);
+            _nativePlugin.SetRenderingEnabled(_nativeWebViewPtr, enabled);
             _renderingEnabled = enabled;
         }
 
         public virtual void StopLoad() {
 
             _assertValidState();
-            WebView_stopLoad(_nativeWebViewPtr);
+            _nativePlugin.StopLoad(_nativeWebViewPtr);
         }
 
         public Task WaitForNextPageLoadToFinish() {
@@ -378,13 +356,13 @@ namespace Vuplex.WebView.Internal {
         public virtual void ZoomIn() {
 
             _assertValidState();
-            WebView_zoomIn(_nativeWebViewPtr);
+            _nativePlugin.ZoomIn(_nativeWebViewPtr);
         }
 
         public virtual void ZoomOut() {
 
             _assertValidState();
-            WebView_zoomOut(_nativeWebViewPtr);
+            _nativePlugin.ZoomOut(_nativeWebViewPtr);
         }
 
     #region Non-public members
@@ -394,23 +372,11 @@ namespace Vuplex.WebView.Internal {
             Initialized
         }
 
-        // Anything over 19.4 megapixels (6k) is almost certainly a mistake.
-        protected virtual int _abnormallyLargeThreshold { get { return 19400000; }}
+        // Anything over 19.4 megapixels (6k) is probably a mistake.
+        protected virtual int _abnormallyLargeThreshold { get => 19400000; }
         EventHandler<ConsoleMessageEventArgs> _consoleMessageLogged;
         protected IntPtr _currentNativeTexture;
-
-    #if (UNITY_STANDALONE_WIN && !UNITY_EDITOR) || UNITY_EDITOR_WIN
-        protected const string _dllName = "VuplexWebViewWindows";
-    #elif (UNITY_STANDALONE_OSX && !UNITY_EDITOR) || UNITY_EDITOR_OSX
-        protected const string _dllName = "VuplexWebViewMac";
-    #elif UNITY_WSA
-        protected const string _dllName = "VuplexWebViewUwp";
-    #elif UNITY_ANDROID
-        protected const string _dllName = "VuplexWebViewAndroid";
-    #else
-        protected const string _dllName = "__Internal";
-    #endif
-
+        protected const string _dllName = DefaultNativeWebViewPlugin.DllName; // Used by subclasses.
         EventHandler<FocusedInputFieldChangedEventArgs> _focusedInputFieldChanged;
         protected InitState _initState = InitState.Uninitialized;
         TaskCompletionSource<bool> _initTaskSource;
@@ -418,6 +384,7 @@ namespace Vuplex.WebView.Internal {
         protected bool _native2DModeEnabled;  // Used for Native 2D Mode.
         protected Vector2Int _native2DPosition; // Used for Native 2D Mode.
         protected IntPtr _nativeWebViewPtr;
+        protected INativeWebViewPlugin _nativePlugin = new DefaultNativeWebViewPlugin();
         TaskCompletionSource<bool> _pageLoadFinishedTaskSource;
         List<Action<bool>> _pendingCanGoBackCallbacks = new List<Action<bool>>();
         List<Action<bool>> _pendingCanGoForwardCallbacks = new List<Action<bool>>();
@@ -426,14 +393,16 @@ namespace Vuplex.WebView.Internal {
         // Used for Native 2D Mode. Use Size as the single source of truth for the size
         // to ensure that both Size and Rect stay in sync when Resize() or SetRect() is called.
         protected Rect _rect {
-            get { return new Rect(_native2DPosition, Size); }
+            get => new Rect(_native2DPosition, Size);
             set {
                 Size = new Vector2Int((int)value.width, (int)value.height);
                 _native2DPosition = new Vector2Int((int)value.x, (int)value.y);
             }
         }
-        static string[] STANDARD_URI_SCHEMES = new string[] { "http:", "https:", "file:", "about:" };
+        static readonly string[] STANDARD_URI_SCHEMES = new string[] { "http:", "https:", "file:", "about:" };
         static readonly Regex _streamingAssetsUrlRegex = new Regex(@"^streaming-assets:(//)?(.*)$", RegexOptions.IgnoreCase);
+        // Used for Native 2D Mode.
+        protected bool _visible;
 
         protected void _assertNative2DModeEnabled() {
 
@@ -506,12 +475,20 @@ namespace Vuplex.WebView.Internal {
 
             _warnIfAbnormallyLarge(width, height);
             var textureFormat = _getTextureFormat();
+            // Note: The `linear` parameter is set to true to prevent the following issues that occur when it's set to false:
+            // - When running on Android with Vulkan and Unity >= 2023.1, color space conversion occurs automatically,
+            //   and since color conversion is performed in the shader, colors are overcorrected to be too dark.
+            // - When running on Windows with Unity >= 6, the following warning is logged to the console:
+            //   > d3d11: Creating a default shader resource view with dxgi-fmt=91 for a texture that uses dxgi-fmt=87
+            //   I found that if I changed 3D WebView's native plugin to use DXGI_FORMAT_B8G8R8A8_UNORM_SRGB (91) instead of
+            //   DXGI_FORMAT_B8G8R8A8_UNORM (87), that caused color space correction to occur automatically like it does
+            //   for Android Vulkan.
             var texture = new Texture2D(
                 width,
                 height,
                 textureFormat,
                 false,
-                false
+                true
             );
             #if UNITY_2020_2_OR_NEWER
                 var originalTexture = texture;
@@ -526,18 +503,13 @@ namespace Vuplex.WebView.Internal {
                     height,
                     textureFormat,
                     false,
-                    false,
+                    true,
                     originalTexture.GetNativeTexturePtr()
                 );
                 // Destroy the original texture so that its memory is released.
                 Destroy(originalTexture);
             #endif
             return Task.FromResult(texture);
-        }
-
-        protected virtual void _destroyNativeTexture(IntPtr nativeTexture) {
-
-            WebView_destroyTexture(nativeTexture, SystemInfo.graphicsDeviceType.ToString());
         }
 
         Texture2D _getReadableTexture() {
@@ -548,7 +520,7 @@ namespace Vuplex.WebView.Internal {
                 Size.y,
                 0,
                 RenderTextureFormat.Default,
-                RenderTextureReadWrite.Linear
+                RenderTextureReadWrite.Default
             );
             RenderTexture previousRenderTexture = RenderTexture.active;
             RenderTexture.active = tempRenderTexture;
@@ -569,19 +541,14 @@ namespace Vuplex.WebView.Internal {
             return readableTexture;
         }
 
-        Task<string> _getSelectedText() {
+        static string _getRenderPipelineName() {
 
-            // window.getSelection() doesn't work on the content of <textarea> and <input> elements in
-            // Gecko and legacy Edge.
-            // https://developer.mozilla.org/en-US/docs/Web/API/Window/getSelection#Related_objects
-            return ExecuteJavaScript(
-                @"var element = document.activeElement;
-                if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-                    element.value.substring(element.selectionStart, element.selectionEnd);
-                } else {
-                    window.getSelection().toString();
-                }"
-            );
+            #if UNITY_2019_3_OR_NEWER
+                // Use the new API to prevent Unity 6 from showing a "Script Updating Consent" popup.
+                return GraphicsSettings.defaultRenderPipeline?.ToString() ?? "default";
+            #else
+                return GraphicsSettings.renderPipelineAsset?.ToString() ?? "default";
+            #endif
         }
 
         protected virtual GraphicsDeviceType[] _getSupportedGraphicsApis() => null;
@@ -629,7 +596,7 @@ namespace Vuplex.WebView.Internal {
         }
 
         // Invoked by the native plugin.
-        protected void HandleInitFinished(string unusedParam) {
+        protected void HandleInitFinished(string _) {
 
             _initState = InitState.Initialized;
             var taskSource = _initTaskSource;
@@ -642,22 +609,22 @@ namespace Vuplex.WebView.Internal {
         void HandleJavaScriptResult(string message) {
 
             var components = message.Split(new char[] { ',' }, 2);
-            var resultCallbackId = components[0];
+            var resultCallbackID = components[0];
             var result = components[1];
-            _handleJavaScriptResult(resultCallbackId, result);
+            _handleJavaScriptResult(resultCallbackID, result);
         }
 
-        void _handleJavaScriptResult(string resultCallbackId, string result) {
+        void _handleJavaScriptResult(string resultCallbackID, string result) {
 
-            var callback = _pendingJavaScriptResultCallbacks[resultCallbackId];
-            _pendingJavaScriptResultCallbacks.Remove(resultCallbackId);
+            var callback = _pendingJavaScriptResultCallbacks[resultCallbackID];
+            _pendingJavaScriptResultCallbacks.Remove(resultCallbackID);
             callback(result);
         }
 
         // Invoked by the native plugin.
-        void HandleLoadFailed(string param) {
+        void HandleLoadFailed(string message) {
 
-            var parameters = param.Split(new []{','}, 2);
+            var parameters = message.Split(new []{','}, 2);
             var nativeErrorCode = parameters[0];
             var url = parameters[1];
             var eventArgs = new LoadFailedEventArgs(nativeErrorCode, url);
@@ -678,7 +645,7 @@ namespace Vuplex.WebView.Internal {
         }
 
         // Invoked by the native plugin.
-        void HandleLoadFinished(string unusedParam) {
+        void HandleLoadFinished(string _) {
 
             OnLoadProgressChanged(new ProgressChangedEventArgs(ProgressChangeType.Finished, 1.0f));
             var taskSource = _pageLoadFinishedTaskSource;
@@ -691,7 +658,7 @@ namespace Vuplex.WebView.Internal {
         }
 
         // Invoked by the native plugin.
-        void HandleLoadStarted(string unusedParam) {
+        void HandleLoadStarted(string _) {
 
             OnLoadProgressChanged(new ProgressChangedEventArgs(ProgressChangeType.Started, 0.0f));
         }
@@ -725,8 +692,9 @@ namespace Vuplex.WebView.Internal {
                     break;
                 }
                 case "vuplex.webview.titleChanged": {
-                    Title = StringBridgeMessage.ParseValue(serializedMessage);
-                    TitleChanged?.Invoke(this, new EventArgs<string>(Title));
+                    // This message is used on WebGL and UWP (other platforms call HandleTitleChanged directly).
+                    var title = StringBridgeMessage.ParseValue(serializedMessage);
+                    HandleTitleChanged(title);
                     break;
                 }
                 case "vuplex.webview.transparencyBlockedWarning": {
@@ -735,7 +703,9 @@ namespace Vuplex.WebView.Internal {
                     break;
                 }
                 case "vuplex.webview.urlChanged": {
-                    _handleUrlChanged(serializedMessage);
+                    // This message is used on WebGL and UWP (other platforms call HandleUrlChanged directly).
+                    var url = StringBridgeMessage.ParseValue(serializedMessage);
+                    HandleUrlChanged(url);
                     break;
                 }
                 default: {
@@ -763,19 +733,18 @@ namespace Vuplex.WebView.Internal {
                     WebViewLogger.LogError("Unrecognized termination type: " + typeString);
                     break;
             }
-            Terminated?.Invoke(this, new TerminatedEventArgs(type));
+            // Log this warning *before* invoking the handler because the event handler may detach itself from the event.
             if (Terminated == null) {
                 WebViewLogger.LogError($"The browser engine indicated that the browser's web content process terminated. Reason: {type}. You can detect and handle this condition using the IWebView.Terminated event. This message was logged because the application hasn't attached a handler to the Terminated event. For more details, please see this page: https://developer.vuplex.com/webview/IWebView#Terminated");
             }
+            Terminated?.Invoke(this, new TerminatedEventArgs(type));
         }
 
         // Invoked by the native plugin.
-        virtual protected void HandleTextureChanged(string paramString) {
+        virtual protected void HandleTextureChanged(string message) {
 
-            var parameters = paramString.Split(new char[] { ',' }, 3);
-            var textureString = parameters[0];
-            // Use UInt64.Parse() because Int64.Parse() can result in an OverflowException.
-            var nativeTexture = new IntPtr((Int64)UInt64.Parse(textureString));
+            var parameters = message.Split(new char[] { ',' }, 3);
+            var nativeTexture = VXUtils.ParseIntPtr(parameters[0]);
             if (nativeTexture == _currentNativeTexture) {
                 return;
             }
@@ -794,23 +763,29 @@ namespace Vuplex.WebView.Internal {
             }
             Texture.UpdateExternalTexture(nativeTexture);
             if (previousNativeTexture != IntPtr.Zero) {
-                _destroyNativeTexture(previousNativeTexture);
+                _nativePlugin.DestroyTexture(previousNativeTexture, SystemInfo.graphicsDeviceType.ToString());
             }
         }
 
-        void _handleUrlChanged(string serializedMessage) {
+        // Invoked by the native plugin.
+        void HandleTitleChanged(string title) {
 
-            var action = JsonUtility.FromJson<UrlChangedMessage>(serializedMessage).urlAction;
-            if (Url == action.Url) {
+            Title = title;
+            TitleChanged?.Invoke(this, new EventArgs<string>(title));
+        }
+
+        // Invoked by the native plugin.
+        void HandleUrlChanged(string url) {
+
+            if (url == Url) {
                 return;
             }
             // Custom URI schemes are only be emitted via IWebView.UrlChanged but not set as IWebView.Url.
-            var isCustomUriScheme = !STANDARD_URI_SCHEMES.Any(scheme => action.Url.StartsWith(scheme));
+            var isCustomUriScheme = !STANDARD_URI_SCHEMES.Any(scheme => url.StartsWith(scheme));
             if (!isCustomUriScheme) {
-                Url = action.Url;
+                Url = url;
             }
-
-            if (action.Url.StartsWith("https://accounts.google.com/v3/signin/rejected")) {
+            if (url.StartsWith("https://accounts.google.com/v3/signin/rejected")) {
                 WebViewLogger.LogError(
                     @"Google tries to block WebViews from signing into Google accounts, but a workaround is to use Web.SetUserAgent() to change the browser's User-Agent in Awake(), like this:
                     void Awake() {
@@ -820,17 +795,14 @@ namespace Vuplex.WebView.Internal {
                         #elif UNITY_IOS
                             // On iOS, change the User-Agent to desktop:
                             Web.SetUserAgent(false);
-                        #else
-                            // Otherwise, change the User-Agent to a recent version of FireFox (Google blocks older versions).
-                            var firefox100ReleaseDate = DateTime.Parse(""2022-05-03"");
-                            var currentVersion = 100 + ((DateTime.Now.Year - firefox100ReleaseDate.Year) * 12) + DateTime.Now.Month - firefox100ReleaseDate.Month;
-                            Web.SetUserAgent($""Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:{currentVersion}.0) Gecko/20100101 Firefox/{currentVersion}.0"");
+                        #elif UNITY_ANDROID
+                            // On Android, change the User-Agent to ""random"":
+                            Web.SetUserAgent(""random"");
                         #endif
                     }"
                 );
             }
-
-            UrlChanged?.Invoke(this, new UrlChangedEventArgs(action.Url, action.Type));
+            UrlChanged?.Invoke(this, new UrlChangedEventArgs(url));
         }
 
         protected async Task<Task> _initBase(int width, int height, bool createTexture = true, bool asyncInit = false) {
@@ -862,6 +834,15 @@ namespace Vuplex.WebView.Internal {
             }
         }
 
+        protected Task<Task> _initInNative2DModeBase(Rect rect, bool asyncInit = false) {
+
+            _native2DModeEnabled = true;
+            _rect = rect;
+            _visible = true;
+            WebViewLogger.Log("Initializing webview in Native 2D Mode.");
+            return _initBase((int)rect.width, (int)rect.height, createTexture: false, asyncInit: asyncInit);
+        }
+
         static void _logSystemInfoIfNeeded() {
 
             #if !UNITY_EDITOR
@@ -874,7 +855,7 @@ namespace Vuplex.WebView.Internal {
                 #if UNITY_2019_3_OR_NEWER
                     ["Rendering threading mode"] = SystemInfo.renderingThreadingMode,
                 #endif
-                    ["Render pipeline"] = GraphicsSettings.renderPipelineAsset?.ToString() ?? "default",
+                    ["Render pipeline"] = _getRenderPipelineName(),
                 #if UNITY_2018_2_OR_NEWER
                     ["SRP Batcher"] = GraphicsSettings.useScriptableRenderPipelineBatching,
                 #endif
@@ -903,19 +884,8 @@ namespace Vuplex.WebView.Internal {
             }
         }
 
-        protected virtual void _resize() => WebView_resize(_nativeWebViewPtr, Size.x, Size.y);
-
-        protected virtual void _setConsoleMessageEventsEnabled(bool enabled) {
-
-            _assertValidState();
-            WebView_setConsoleMessageEventsEnabled(_nativeWebViewPtr, enabled);
-        }
-
-        protected virtual void _setFocusedInputFieldEventsEnabled(bool enabled) {
-
-            _assertValidState();
-            WebView_setFocusedInputFieldEventsEnabled(_nativeWebViewPtr, enabled);
-        }
+        // Overridden by StandaloneWebView so that it can pass the pixel density.
+        protected virtual void _resize() => _nativePlugin.Resize(_nativeWebViewPtr, Size.x, Size.y);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void _staticInit() {
@@ -969,81 +939,6 @@ namespace Vuplex.WebView.Internal {
                 #endif
             }
         }
-
-        [DllImport(_dllName)]
-        static extern void WebView_canGoBack(IntPtr webViewPtr);
-
-        [DllImport(_dllName)]
-        static extern void WebView_canGoForward(IntPtr webViewPtr);
-
-        [DllImport(_dllName)]
-        protected static extern void WebView_click(IntPtr webViewPtr, int x, int y);
-
-        [DllImport(_dllName)]
-        protected static extern void WebView_destroyTexture(IntPtr texture, string graphicsApi);
-
-        [DllImport(_dllName)]
-        static extern void WebView_destroy(IntPtr webViewPtr);
-
-        [DllImport(_dllName)]
-        static extern void WebView_executeJavaScript(IntPtr webViewPtr, string javaScript, string resultCallbackId);
-
-        [DllImport(_dllName)]
-        static extern void WebView_goBack(IntPtr webViewPtr);
-
-        [DllImport(_dllName)]
-        static extern void WebView_goForward(IntPtr webViewPtr);
-
-        [DllImport(_dllName)]
-        static extern void WebView_sendKey(IntPtr webViewPtr, string input);
-
-        [DllImport(_dllName)]
-        static extern void WebView_loadHtml(IntPtr webViewPtr, string html);
-
-        [DllImport(_dllName)]
-        static extern void WebView_loadUrl(IntPtr webViewPtr, string url);
-
-        [DllImport(_dllName)]
-        static extern void WebView_loadUrlWithHeaders(IntPtr webViewPtr, string url, string newlineDelimitedHttpHeaders);
-
-        [DllImport(_dllName)]
-        static extern void WebView_reload(IntPtr webViewPtr);
-
-        [DllImport(_dllName)]
-        protected static extern void WebView_resize(IntPtr webViewPtr, int width, int height);
-
-        [DllImport(_dllName)]
-        static extern void WebView_scroll(IntPtr webViewPtr, int deltaX, int deltaY);
-
-        [DllImport(_dllName)]
-        static extern void WebView_scrollAtPoint(IntPtr webViewPtr, int deltaX, int deltaY, int pointerX, int pointerY);
-
-        [DllImport(_dllName)]
-        static extern void WebView_setCameraAndMicrophoneEnabled(bool enabled);
-
-        [DllImport(_dllName)]
-        static extern void WebView_setConsoleMessageEventsEnabled(IntPtr webViewPtr, bool enabled);
-
-        [DllImport(_dllName)]
-        static extern void WebView_setDefaultBackgroundEnabled(IntPtr webViewPtr, bool enabled);
-
-        [DllImport(_dllName)]
-        static extern void WebView_setFocused(IntPtr webViewPtr, bool focused);
-
-        [DllImport(_dllName)]
-        static extern void WebView_setFocusedInputFieldEventsEnabled(IntPtr webViewPtr, bool enabled);
-
-        [DllImport(_dllName)]
-        static extern void WebView_setRenderingEnabled(IntPtr webViewPtr, bool enabled);
-
-        [DllImport(_dllName)]
-        static extern void WebView_stopLoad(IntPtr webViewPtr);
-
-        [DllImport(_dllName)]
-        static extern void WebView_zoomIn(IntPtr webViewPtr);
-
-        [DllImport(_dllName)]
-        static extern void WebView_zoomOut(IntPtr webViewPtr);
     #endregion
 
     #region Obsolete APIs
@@ -1080,7 +975,7 @@ namespace Vuplex.WebView.Internal {
         [Obsolete(ObsoletionMessages.Init2, true)]
         public void Init(Texture2D texture, float width, float height, Texture2D videoTexture) {}
 
-        Dictionary<EventHandler, EventHandler<LoadFailedEventArgs>> _legacyPageLoadFailedHandlerMap;
+        Dictionary<EventHandler, EventHandler<LoadFailedEventArgs>> _legacyPageLoadFailedHandlerMap = new Dictionary<EventHandler, EventHandler<LoadFailedEventArgs>>();
         [Obsolete(ObsoletionMessages.PageLoadFailed)]
         public event EventHandler PageLoadFailed {
             add {
@@ -1089,13 +984,10 @@ namespace Vuplex.WebView.Internal {
                 _legacyPageLoadFailedHandlerMap[value] = newHandler;
             }
             remove {
-                EventHandler<LoadFailedEventArgs> newHandler;
-                _legacyPageLoadFailedHandlerMap.TryGetValue(value, out newHandler);
-                if (newHandler == null) {
-                    return;
+                if (_legacyPageLoadFailedHandlerMap.TryGetValue(value, out EventHandler<LoadFailedEventArgs> newHandler)) {
+                    LoadFailed -= newHandler;
+                    _legacyPageLoadFailedHandlerMap.Remove(value);
                 }
-                LoadFailed -= newHandler;
-                _legacyPageLoadFailedHandlerMap.Remove(value);
             }
         }
 
@@ -1106,7 +998,7 @@ namespace Vuplex.WebView.Internal {
         public void SetResolution(float pixelsPerUnityUnit) {}
 
         [Obsolete(ObsoletionMessages.SizeInPixels)]
-        public Vector2 SizeInPixels { get { return (Vector2)Size; }}
+        public Vector2 SizeInPixels { get => (Vector2)Size; }
 
         #pragma warning disable CS0067
         [Obsolete(ObsoletionMessages.VideoRectChanged, true)]
@@ -1117,4 +1009,3 @@ namespace Vuplex.WebView.Internal {
     #endregion
     }
 }
-#endif

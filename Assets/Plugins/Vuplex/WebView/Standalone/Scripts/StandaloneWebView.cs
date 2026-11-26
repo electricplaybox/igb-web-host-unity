@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -13,37 +13,52 @@
 // limitations under the License.
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN || UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Vuplex.WebView.Internal;
 
 namespace Vuplex.WebView {
 
     /// <summary>
-    /// StandaloneWebView is the IWebView implementation used by 3D WebView for Windows and macOS.
-    /// It also includes additional APIs for Standalone-specific functionality.
+    /// StandaloneWebView is the default IWebView implementation in 3D WebView for Windows and macOS.
+    /// It's powered by Chromium and also includes additional APIs for Chromium-specific functionality.
+    /// For a comparison of this default Chromium plugin and the optional macOS WebKit plugin,
+    /// please see <see href="https://support.vuplex.com/articles/standalone-browser-engines">this article</see>.
     /// </summary>
-    public abstract partial class StandaloneWebView : BaseWebView,
-                                                      IWithCursorType,
-                                                      IWithDownloads,
-                                                      IWithFileSelection,
-                                                      IWithHttpAuth,
-                                                      IWithIme,
-                                                      IWithKeyDownAndUp,
-                                                      IWithMovablePointer,
-                                                      IWithMutableAudio,
-                                                      IWithNativeJavaScriptDialogs,
-                                                      IWithPdfCreation,
-                                                      IWithPixelDensity,
-                                                      IWithPointerDownAndUp,
-                                                      IWithPopups,
-                                                      IWithTouch {
+    /// <seealso href="https://support.vuplex.com/search#windows-mac">Support articles / FAQ for Windows and macOS</seealso>
+    /// <seealso href="https://store.vuplex.com/webview/windows-mac#notes-and-limitations">Limitations of 3D WebView for Windows and macOS</seealso>
+    #if UNITY_6000_5_OR_NEWER
+        [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    #endif
+    public partial class StandaloneWebView : BaseWebView,
+                                             IWebView,
+                                             IWithAudioStream,
+                                             IWithAuth,
+                                             IWithCursorType,
+                                             IWithDeepLinking,
+                                             IWithDownloads,
+                                             IWithFileSelection,
+                                             IWithIme,
+                                             IWithKeyDownAndUp,
+                                             IWithMovablePointer,
+                                             IWithMutableAudio,
+                                             IWithNativeJavaScriptDialogs,
+                                             IWithPdfCreation,
+                                             IWithPixelDensity,
+                                             IWithPointerDownAndUp,
+                                             IWithPopups,
+                                             IWithSettableUserAgent,
+                                             IWithTouch {
 
+        /// <see cref="IWithAudioStream"/>
+        public event Action<IWithAudioStream, float[][], int, int> AudioStreamPacketReceived;
 
-        /// <see cref="IWithHttpAuth"/>
+        /// <see cref="IWithAuth"/>
         public event EventHandler<AuthRequestedEventArgs> AuthRequested {
             add {
                 _assertSingletonEventHandlerUnset(_authRequestedHandler, "AuthRequested");
@@ -54,6 +69,75 @@ namespace Vuplex.WebView {
                 if (_authRequestedHandler == value) {
                     _authRequestedHandler = null;
                     WebView_setAuthEnabled(_nativeWebViewPtr, false);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Indicates that 3D WebView's Chromium browser process failed, either because it was unable to start successfully
+        /// or because it crashed at runtime. For details about the cause of the failure, see the contents of the
+        /// BrowserProcessFailed.ErrorMessage field and the <see ref="https://docs.unity3d.com/Manual/log-files.html">Unity logs</see>.
+        /// </summary>
+        /// <example>
+        /// <code>
+        /// void Awake() {
+        ///     #if UNITY_STANDALONE || UNITY_EDITOR
+        ///         StandaloneWebView.BrowserProcessFailed += (sender, eventArgs) => {
+        ///             Debug.Log("3D WebView's Chromium browser process failed with the following error message: " + eventArgs.ErrorMessage);
+        ///         };
+        ///     #endif
+        /// }
+        /// </code>
+        /// </example>
+        /// <seealso href="https://support.vuplex.com/articles/chromium-processes">Details about 3D WebView's Chromium processes</seealso>
+        /// <seealso href="https://support.vuplex.com/articles/mac-chromium-failed-to-start">macOS: Chromium process failed to start</seealso>
+        /// <seealso href="https://support.vuplex.com/articles/multiple-app-instances">How to allow multiple instances of an app to use 3D WebView at the same time?</seealso>
+        public static event EventHandler<BrowserProcessFailedEventArgs> BrowserProcessFailed;
+
+        /// <summary>
+        /// Indicates that the web page has requested a client certificate for authentication,
+        /// and allows the application to select which client certificate to use.
+        /// </summary>
+        /// <remarks>
+        /// In order for the Chromium browser engine to be able to use a client certificate,
+        /// the certificate must be <see href="https://www.digicert.com/kb/managing-client-certificates.htm">installed in the system</see>.
+        /// By default, if a web page requests a client certificate and the application hasn't
+        /// attached an event handler to this event, then Chromium automatically selects the
+        /// first client certificate available. If the application attaches an event handler
+        /// to this event, the event handler should call the eventArgs.Select() callback and
+        /// pass one of the certificates from the eventArgs.Certificates array as an argument.
+        /// Or the handler can call `eventArgs.Select(null)` to continue without using a certificate.
+        /// </remarks>
+        /// <example>
+        /// <code>
+        /// await webViewPrefab.WaitUntilInitialized();
+        /// #if UNITY_STANDALONE || UNITY_EDITOR
+        ///     var standaloneWebView = webViewPrefab.WebView as StandaloneWebView;
+        ///     standaloneWebView.ClientCertificateRequested += (sender, eventArgs) => {
+        ///         if (eventArgs.Certificates.Length == 0) {
+        ///             Debug.Log("No matching client certificates are installed in the system; proceeding without a certificate.");
+        ///             eventArgs.Select(null);
+        ///             return;
+        ///         }
+        ///         // For your use case, you may want to select the certificate based on its fields,
+        ///         // such as Subject.CommonName or ValidStart.
+        ///         var certificate = eventArgs.Certificates[0];
+        ///         Debug.Log("Proceeding with client certificate: " + certificate);
+        ///         eventArgs.Select(certificate);
+        ///     };
+        /// #endif
+        /// </code>
+        /// </example>
+        public event EventHandler<StandaloneClientCertificateRequestedEventArgs> ClientCertificateRequested {
+            add {
+                _assertSingletonEventHandlerUnset(_clientCertificateRequestedHandler, "ClientCertificateRequested");
+                _clientCertificateRequestedHandler = value;
+                WebView_setClientCertificateSelectionEnabled(_nativeWebViewPtr, true);
+            }
+            remove {
+                if (_clientCertificateRequestedHandler == value) {
+                    _clientCertificateRequestedHandler = null;
+                    WebView_setClientCertificateSelectionEnabled(_nativeWebViewPtr, false);
                 }
             }
         }
@@ -76,6 +160,36 @@ namespace Vuplex.WebView {
         /// <see cref="IWithDownloads"/>
         public event EventHandler<DownloadChangedEventArgs> DownloadProgressChanged;
 
+        /// <summary>
+        /// Indicates when the data for a drag-and-drop interaction has changed.
+        /// An app can use this, for example, to implement displaying a thumbnail image representing
+        /// the dragged item (i.e. underneath the mouse cursor). If your scene is using a WebViewPrefab
+        /// or CanvasWebViewPrefab, you can enable dragging by setting its DragMode to DragWithinPage.
+        /// When a drag-and-drop interaction is started, this event is raised with eventArgs.Value set
+        /// to the StandaloneDragData for the interaction. When a drag-and-drop interaction is finished,
+        /// this event is raised with eventArgs.Value set to null. For a web page that provides an example
+        /// of a HTML drag-and-drop, see <see href="https://www.w3schools.com/Html/html5_draganddrop.asp">this page</a>.
+        /// </summary>
+        /// <example>
+        /// <code>
+        /// await webViewPrefab.WaitUntilInitialized();
+        /// #if UNITY_STANDALONE || UNITY_EDITOR
+        ///     var standaloneWebView = webViewPrefab.WebView as StandaloneWebView;
+        ///     standaloneWebView.DragDataChanged += (sender, eventArgs) => {
+        ///         var dragData = eventArgs.Value;
+        ///         if (dragData != null &amp;&amp; dragData.HasImage) {
+        ///             // TODO: A drag interaction started and there's a thumbnail image available
+        ///             // for it, so display the PNG image contained in dragData.Image under the mouse cursor.
+        ///         } else {
+        ///             // TODO: A drag interaction ended or a thumbnail image is unavailable,
+        ///             // so clear any drag image that was previously shown under the mouse cursor.
+        ///         }
+        ///     };
+        /// #endif
+        /// </code>
+        /// </example>
+        public event EventHandler<EventArgs<StandaloneDragData>> DragDataChanged;
+
         /// <see cref="IWithFileSelection"/>
         public event EventHandler<FileSelectionEventArgs> FileSelectionRequested {
             add {
@@ -97,8 +211,59 @@ namespace Vuplex.WebView {
         /// <see cref="IWithPopups"/>
         public event EventHandler<PopupRequestedEventArgs> PopupRequested;
 
+        /// <see cref="IWithAudioStream"/>
+        public bool AudioStreamEnabled { get; private set; }
+
+        /// <summary>
+        /// Gets or sets the absolute file path to Chromium's cache directory.
+        /// By default, Chromium's cache is saved at the file path {Application.persistentDataPath}/Vuplex.WebView/chromium-cache,
+        /// but you can set this property to specify a custom file path for the cache instead. This is useful, for example, to
+        /// <see href="https://support.vuplex.com/articles/multiple-app-instances">allow multiple instances of your app to run on the same machine</see>,
+        /// because multiple instances of Chromium cannot simultaneously share the same cache.
+        /// </summary>
+        /// <remarks>
+        /// This property cannot be set while the Chromium browser process is running. So, you will likely need to set it from Awake() to ensure that it's executed before Chromium is started. Alternatively, you can manually terminate Chromium prior to setting this property using StandaloneWebView.TerminateBrowserProcess().
+        /// </remarks>
+        /// <example>
+        /// <code>
+        /// void Awake() {
+        ///     #if UNITY_STANDALONE || UNITY_EDITOR
+        ///         Debug.Log("Default cache path: " + StandaloneWebView.CachePath);
+        ///         // Set a custom cache path:
+        ///         StandaloneWebView.CachePath = Path.Combine(Application.persistentDataPath, "custom-chromium-cache-directory");
+        ///         Debug.Log("Custom cache path: " + StandaloneWebView.CachePath);
+        ///     #endif
+        /// }
+        /// </code>
+        /// </example>
+        public static string CachePath {
+            get {
+                // macOS max path length is 1024.
+                byte[] buffer = new byte[1024];
+                WebView_getCachePath(buffer, buffer.Length);
+                // UTF8Encoding.GetString() doesn't automatically detect the end of the string, so that must be done manually.
+                int stringLength = Array.IndexOf(buffer, (byte)0);
+                if (stringLength < 0) {
+                    stringLength = buffer.Length;
+                }
+                var utf8Encoding = new System.Text.UTF8Encoding();
+                return utf8Encoding.GetString(buffer, 0, stringLength);
+            }
+            set {
+                if (value == null) {
+                    throw new ArgumentException("CachePath cannot be null");
+                }
+                var success = WebView_setCachePath(value);
+                if (!success) {
+                    _throwAlreadyInitializedException("CachePath", true);
+                }
+            }
+        }
+
         /// <see cref="IWithPixelDensity"/>
         public float PixelDensity { get; private set; } = 1f;
+
+        public WebPluginType PluginType { get; } = WebPluginType.Standalone;
 
         /// <see cref="IWithIme"/>
         public void CancelImeComposition() {
@@ -130,7 +295,7 @@ namespace Vuplex.WebView {
             if (WebView_browserProcessIsRunning()) {
                 _throwAlreadyInitializedException("ClearAllData");
             }
-            var cachePath = _getCachePath();
+            var cachePath = CachePath;
             if (Directory.Exists(cachePath)) {
                 Directory.Delete(cachePath, true);
             }
@@ -138,8 +303,7 @@ namespace Vuplex.WebView {
 
         public override void Copy() {
 
-            _assertValidState();
-            WebView_copy(_nativeWebViewPtr);
+            base.Copy();
             OnCopy();
         }
 
@@ -174,17 +338,19 @@ namespace Vuplex.WebView {
             var taskSource = new TaskCompletionSource<string>();
             var resultCallbackId = Guid.NewGuid().ToString();
             _pendingCreatePdfTaskSources[resultCallbackId] = taskSource;
-            var pdfSubdirectory = Path.Combine(Application.temporaryCachePath, WEBVIEW_DATA_SUBDIRECTORY_NAME, "pdfs");
-            Directory.CreateDirectory(pdfSubdirectory);
-            var pdfPath = Path.Combine(pdfSubdirectory, resultCallbackId + ".pdf");
-            WebView_createPdf(_nativeWebViewPtr, resultCallbackId, pdfPath, pdfOptions.ToJson());
+            // Application.temporaryCachePath can only be accessed on the main Unity thread.
+            ThreadDispatcher.RunOnMainThread(() => {
+                var pdfSubdirectory = Path.Combine(Application.temporaryCachePath, WEBVIEW_DATA_SUBDIRECTORY_NAME, "pdfs");
+                Directory.CreateDirectory(pdfSubdirectory);
+                var pdfPath = Path.Combine(pdfSubdirectory, resultCallbackId + ".pdf");
+                WebView_createPdf(_nativeWebViewPtr, resultCallbackId, pdfPath, pdfOptions.ToJson());
+            });
             return taskSource.Task;
         }
 
         public override void Cut() {
 
-            _assertValidState();
-            WebView_cut(_nativeWebViewPtr);
+            base.Cut();
             OnCut();
         }
 
@@ -210,15 +376,32 @@ namespace Vuplex.WebView {
             return _deleteCookies(url, cookieName);
         }
 
+        public override void Dispose() {
+
+            // Use a saved copy of the GameObject name here because trying to access gameObject.name can result in the following exception:
+            // > MissingReferenceException: The object of type 'StandaloneWebView' has been destroyed but you are still trying to access it.
+            _webViews.Remove(_gameObjectName);
+            if (_isWindows) {
+                // Cancel the render if it has been scheduled via GL.IssuePluginEvent().
+                WebView_removePointer(_nativeWebViewPtr);
+            }
+
+            base.Dispose();
+        }
+
         /// <summary>
         /// Like Web.EnableRemoteDebugging(), but starts the DevTools session on the
-        /// specified port instead of the default port 8080.
+        /// specified port instead of the default port of 9222. If you specify
+        /// a custom port number other than 9222 or 9229, when you load the chrome://inspect
+        /// page to inspect webviews, you must click the "Configure..." button next to "Discover network targets"
+        /// and add the host "localhost:{portNumber}", where portNumber is the port number you specified.
+        /// For more details on retmoe debugging, see <see href="https://support.vuplex.com/articles/how-to-debug-web-content">this page</see>.
         /// </summary>
         /// <param name="portNumber">Port number in the range 1024 - 65535.</param>
         /// <example>
         /// <code>
         /// void Awake() {
-        ///     StandaloneWebView.EnableRemoteDebugging(9000);
+        ///     StandaloneWebView.EnableRemoteDebugging(8080);
         /// }
         /// </code>
         /// </example>
@@ -232,8 +415,8 @@ namespace Vuplex.WebView {
             if (!success) {
                 _throwAlreadyInitializedException("EnableRemoteDebugging");
             }
-            var platform = Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor ? "Windows" : "macOS";
-            WebViewLogger.Log($"Enabling remote debugging for {platform} on port {portNumber}. Please visit http://localhost:{portNumber} using a Chromium-based browser. For more info, see <em>https://support.vuplex.com/articles/how-to-debug-web-content#standalone</em>. If port {portNumber} is already in use, you can specify a different port using StandaloneWebView.EnableRemoteDebugging(portNumber): <em>https://developer.vuplex.com/webview/StandaloneWebView#EnableRemoteDebugging</em>.");
+            var platform = _isWindows ? "Windows" : "macOS";
+            WebViewLogger.Log($"Enabling remote debugging for {platform} on port {portNumber}. To inspect webviews, load the URL chrome://inspect in a Chromium-based browser. For more info, see <em>https://support.vuplex.com/articles/how-to-debug-web-content#standalone</em>. If port {portNumber} is already in use, you can specify a different port using StandaloneWebView.EnableRemoteDebugging(portNumber): <em>https://developer.vuplex.com/webview/StandaloneWebView#EnableRemoteDebugging</em>.");
         }
 
         public override void ExecuteJavaScript(string javaScript, Action<string> callback) {
@@ -267,21 +450,9 @@ namespace Vuplex.WebView {
             return base.GetRawTextureData();
         }
 
-        public static void GloballySetUserAgent(bool mobile) {
+        public static void GloballySetUserAgent(string userAgent) => WebView_globallySetUserAgent(userAgent);
 
-            var success = WebView_globallySetUserAgentToMobile(mobile);
-            if (!success) {
-                _throwAlreadyInitializedException("SetUserAgent");
-            }
-        }
-
-        public static void GloballySetUserAgent(string userAgent) {
-
-            var success = WebView_globallySetUserAgent(userAgent);
-            if (!success) {
-                _throwAlreadyInitializedException("SetUserAgent");
-            }
-        }
+        public static void GloballySetUserAgent(bool mobile) => WebView_globallySetUserAgentToMobile(mobile);
 
         public override void GoBack() {
 
@@ -295,15 +466,9 @@ namespace Vuplex.WebView {
             OnGoForward();
         }
 
-        public async Task Init(int width, int height) {
+        public Task Init(int width, int height) => _initStandalone(width, height, null);
 
-            var task = await _initBase(width, height, asyncInit: true);
-            _nativeWebViewPtr = WebView_new(gameObject.name, width, height, PixelDensity, null);
-            if (_nativeWebViewPtr == IntPtr.Zero) {
-                throw new TrialExpiredException("Your trial of 3D WebView for Windows and macOS has expired. Please purchase a license to continue using it.");
-            }
-            await task;
-        }
+        public static StandaloneWebView Instantiate() => new GameObject().AddComponent<StandaloneWebView>();
 
         /// <see cref="IWithKeyDownAndUp"/>
         public void KeyDown(string key, KeyModifier modifiers) {
@@ -353,8 +518,7 @@ namespace Vuplex.WebView {
 
         public override void Paste() {
 
-            _assertValidState();
-            WebView_paste(_nativeWebViewPtr);
+            base.Paste();
             OnPaste();
         }
 
@@ -382,10 +546,51 @@ namespace Vuplex.WebView {
             _pointerUp(point, options.Button, options.ClickCount);
         }
 
-        public override void SelectAll() {
+        /// <summary>
+        /// Like <see cref="IWebView.Reload"/>, but reloads the current page ignoring any cached data.
+        /// </summary>
+        /// <example>
+        /// <code>
+        /// await webViewPrefab.WaitUntilInitialized();
+        /// #if UNITY_STANDALONE || UNITY_EDITOR
+        ///     var standaloneWebView = webViewPrefab.WebView as StandaloneWebView;
+        ///     standaloneWebView.ReloadIgnoreCache();
+        /// #endif
+        /// </code>
+        /// </example>
+        public void ReloadIgnoreCache() {
 
             _assertValidState();
-            WebView_selectAll(_nativeWebViewPtr);
+            WebView_reloadIgnoreCache(_nativeWebViewPtr);
+        }
+
+        /// <summary>
+        /// Sends a method call message over the Chrome DevTools protocol.
+        /// The messageJson parameter is a JSON DevTools message that contains "id" (int), "method" (string),
+        /// and "params" (dictionary, optional) values.
+        /// See the <see href="https://chromedevtools.github.io/devtools-protocol/">DevTools protocol documentation</see>
+        /// for details of supported methods and the expected "params" dictionary contents.
+        /// </summary>
+        /// <example>
+        /// <code>
+        /// await webViewPrefab.WaitUntilInitialized();
+        /// #if UNITY_STANDALONE || UNITY_EDITOR
+        ///     var standaloneWebView = webViewPrefab.WebView as StandaloneWebView;
+        ///     var messageId = 0;
+        ///     standaloneWebView.SendDevToolsMessage(
+        ///         @$"{{
+        ///             ""id"": {messageId++},
+        ///             ""method"": ""Network.setUserAgentOverride"",
+        ///             ""params"": {{ ""userAgent"": ""a custom user agent"" }}
+        ///         }}"
+        ///     );
+        /// #endif
+        /// </code>
+        /// </example>
+        public void SendDevToolsMessage(string messageJson) {
+
+            _assertValidState();
+            WebView_sendDevToolsMessage(_nativeWebViewPtr, messageJson);
         }
 
         /// <see cref="IWithTouch"/>
@@ -406,11 +611,55 @@ namespace Vuplex.WebView {
             );
         }
 
+        /// <summary>
+        /// Sets whether <see href="https://support.vuplex.com/articles/standalone-hardware-acceleration">hardware accelerated rendering</see>
+        // is enabled on Windows for the D3D11 graphics API. The default is `true`. This method has no effect for the D3D12 graphics API or for macOS.
+        /// </summary>
+        /// <remarks>
+        /// By default, when running on Windows with the D3D11 graphics API, 3D WebView uses the most
+        /// performant method of rendering, which involves using Chromium Embedded Framework's (CEF's) OnAcceleratedPaint()
+        /// function. However, the application can call `SetAcceleratedPaintEnabled(false)` to make 3D WebView use
+        /// CEF's less performant OnPaint() function instead.
+        /// </remarks>
+        /// <example>
+        /// <code>
+        /// void Awake() {
+        ///     #if UNITY_STANDALONE || UNITY_EDITOR
+        ///         StandaloneWebView.SetAcceleratedPaintEnabled(false);
+        ///     #endif
+        /// }
+        /// </code>
+        /// </example>
+        public static void SetAcceleratedPaintEnabled(bool enabled) {
+
+            var success = WebView_setAcceleratedPaintEnabled(enabled);
+            if (success) {
+                _acceleratedPaintEnabled = enabled;
+            } else {
+                _throwAlreadyInitializedException("SetAcceleratedPaintEnabled");
+            }
+        }
+
         /// <see cref="IWithMutableAudio"/>
         public void SetAudioMuted(bool muted) {
 
             _assertValidState();
             WebView_setAudioMuted(_nativeWebViewPtr, muted);
+        }
+
+        /// <see cref="IWithAudioStream"/>
+        public void SetAudioStreamEnabled(bool enabled) {
+
+            _assertValidState();
+            if (enabled && _isWindows && SystemInfo.deviceModel.Contains("Parallels Virtual Platform")) {
+                WebViewLogger.LogWarning(@"AudioSource support is enabled for a webview, but the app is running in a Parallels Virtual Machine, and Chromium is unable to output audio stream data when running in Parallels. As a result, the AudioSource will not output audio and the webview will effectively be muted. To avoid audio from being muted in this scenario, your app can use a script to detect when it's running in Parallels and then disable AudioSource support, like this:
+
+if (SystemInfo.deviceModel.Contains(""Parallels Virtual Platform"")) {
+    yourWebViewPrefab.AudioSourceEnabled = false;
+}");
+            }
+            AudioStreamEnabled = enabled;
+            WebView_setAudioStreamEnabled(_nativeWebViewPtr, enabled, AudioSettings.outputSampleRate);
         }
 
         public static void SetAutoplayEnabled(bool enabled) {
@@ -421,38 +670,7 @@ namespace Vuplex.WebView {
             }
         }
 
-        /// <summary>
-        /// By default, Chromium's cache is saved at the file path Application.persistentDataPath/Vuplex.WebView/chromium-cache,
-        /// but you can call this method to specify a custom file path for the cache instead. This is useful, for example, to
-        /// allow multiple instances of your app to run on the same machine, because multiple instances of Chromium cannot
-        /// simultaneously share the same cache.
-        /// </summary>
-        /// <remarks>
-        /// This method cannot be executed while the Chromium browser process is running. So, you will likely need to call it from Awake() to ensure that it's executed before Chromium is started. Alternatively, you can manually terminate Chromium prior to calling this method using StandaloneWebView.TerminateBrowserProcess().
-        /// </remarks>
-        /// <example>
-        /// <code>
-        /// void Awake() {
-        ///     #if UNITY_STANDALONE || UNITY_EDITOR
-        ///         var customCachePath = Path.Combine(Application.persistentDataPath, "your-chromium-cache");
-        ///         StandaloneWebView.SetCachePath(customCachePath);
-        ///     #endif
-        /// }
-        /// </code>
-        /// </example>
-        public static void SetCachePath(string absoluteFilePath) {
-
-            _cachePathOverride = absoluteFilePath;
-            _setCachePath(absoluteFilePath, "SetCachePath");
-        }
-
-        public static new void SetCameraAndMicrophoneEnabled(bool enabled) {
-
-            var success = WebView_setCameraAndMicrophoneEnabled(enabled);
-            if (!success) {
-                _throwAlreadyInitializedException("SetCameraAndMicrophoneEnabled");
-            }
-        }
+        public static void SetCameraAndMicrophoneEnabled(bool enabled) => WebView_setCameraAndMicrophoneEnabled(enabled);
 
         /// <summary>
         /// Sets the log level for the Chromium logs. The default is ChromiumLogLevel.Warning. For a description of where
@@ -518,7 +736,7 @@ namespace Vuplex.WebView {
         /// <code>
         /// void Awake() {
         ///     #if UNITY_STANDALONE || UNITY_EDITOR
-        ///         StandaloneWebView.SetCommandLineArguments("--ignore-certificate-errors --disable-web-security");
+        ///         StandaloneWebView.SetCommandLineArguments("--ignore-certificate-errors --component-updater=fast-update");
         ///     #endif
         /// }
         /// </code>
@@ -544,6 +762,13 @@ namespace Vuplex.WebView {
             _pendingModifyCookiesResultCallbacks[resultCallbackId] = taskSource.SetResult;
             WebView_setCookie(cookie.ToJson(), resultCallbackId);
             return taskSource.Task;
+        }
+
+        /// <see cref="IWithDeepLinking"/>
+        public void SetDeepLinkingEnabled(bool enabled) {
+
+            _assertValidState();
+            WebView_setDeepLinkingEnabled(_nativeWebViewPtr, enabled);
         }
 
         /// <see cref="IWithDownloads"/>
@@ -650,8 +875,10 @@ namespace Vuplex.WebView {
 
         public static void SetStorageEnabled(bool enabled) {
 
-            var cachePath = enabled ? _getCachePath() : "";
-            _setCachePath(cachePath, "SetStorageEnabled");
+            var success = WebView_setStorageEnabled(enabled);
+            if (!success) {
+                _throwAlreadyInitializedException("SetStorageEnabled");
+            }
         }
 
         /// <summary>
@@ -677,6 +904,20 @@ namespace Vuplex.WebView {
             if (!success) {
                 _throwAlreadyInitializedException("SetTargetFrameRate");
             }
+        }
+
+        /// <see cref="IWithSettableUserAgent"/>
+        public void SetUserAgent(string userAgent) {
+
+            _assertValidState();
+            WebView_setUserAgent(_nativeWebViewPtr, userAgent);
+        }
+
+        /// <see cref="IWithSettableUserAgent"/>
+        public void SetUserAgent(bool mobile) {
+
+            _assertValidState();
+            WebView_setUserAgentToMobile(_nativeWebViewPtr, mobile);
         }
 
         /// <summary>
@@ -741,6 +982,13 @@ namespace Vuplex.WebView {
         /// </example>
         public static Task TerminateBrowserProcess() {
 
+            // Log a message in order to help diagnose cases where this method wasn't called as expected
+            // when the application quits. For example, if the application attaches a handler to Application.quitting
+            // that throws an exception, it can prevent the Application.quitting handler in StandaloneWebPlugin from
+            // being called, in which case this method won't be called.
+            #if !UNITY_EDITOR
+                WebViewLogger.Log("[StandaloneWebView.TerminateBrowserProcess] Terminating the browser process.");
+            #endif
             if (_terminationTaskSource != null) {
                 return _terminationTaskSource.Task;
             }
@@ -767,15 +1015,22 @@ namespace Vuplex.WebView {
         }
 
     #region Non-public members
+        static bool _acceleratedPaintEnabled = true;
+        // An array of arrays, where the outer array specifies the channel and the inner array contains the audio frames for that channel.
+        static float[][] _audioBuffers = new float[2][] { new float[1024], new float[1024] };
         EventHandler<AuthRequestedEventArgs> _authRequestedHandler;
-        static string _cachePathOverride;
+        EventHandler<StandaloneClientCertificateRequestedEventArgs> _clientCertificateRequestedHandler;
         event EventHandler<EventArgs<string>> _cursorTypeChanged;
         EventHandler<FileSelectionEventArgs> _fileSelectionHandler;
+        string _gameObjectName;
+        static bool _isWindows { get => Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor; }
         Dictionary<string, TaskCompletionSource<string>> _pendingCreatePdfTaskSources = new Dictionary<string, TaskCompletionSource<string>>();
         static Dictionary<string, Action<Cookie[]>> _pendingGetCookiesResultCallbacks = new Dictionary<string, Action<Cookie[]>>();
         static Dictionary<string, Action<bool>> _pendingModifyCookiesResultCallbacks = new Dictionary<string, Action<bool>>();
-        const string WEBVIEW_DATA_SUBDIRECTORY_NAME = "Vuplex.WebView";
         static TaskCompletionSource<bool> _terminationTaskSource;
+        readonly WaitForEndOfFrame _waitForEndOfFrame = new WaitForEndOfFrame();
+        static Dictionary<string, StandaloneWebView> _webViews = new Dictionary<string, StandaloneWebView>();
+        const string WEBVIEW_DATA_SUBDIRECTORY_NAME = "Vuplex.WebView";
 
         static Task<bool> _deleteCookies(string url = null, string cookieName = null) {
 
@@ -786,9 +1041,55 @@ namespace Vuplex.WebView {
             return taskSource.Task;
         }
 
-        protected static string _getCachePath() {
+        protected override GraphicsDeviceType[] _getSupportedGraphicsApis() {
 
-            return _cachePathOverride ?? Path.Combine(Application.persistentDataPath, WEBVIEW_DATA_SUBDIRECTORY_NAME, "chromium-cache");
+            switch (Application.platform) {
+                case RuntimePlatform.WindowsPlayer:
+                case RuntimePlatform.WindowsEditor:
+                    return new [] { GraphicsDeviceType.Direct3D11, GraphicsDeviceType.Direct3D12 };
+                case RuntimePlatform.OSXPlayer:
+                case RuntimePlatform.OSXEditor:
+                    return new [] { GraphicsDeviceType.Metal };
+                default:
+                    return base._getSupportedGraphicsApis();
+            }
+        }
+
+        protected override TextureFormat _getTextureFormat() {
+
+            if (_isWindows) {
+                // - BGRA32 needs to be specified for D3D12 or else the graphics device will be removed with reason DXGI_ERROR_INVALID_CALL.
+                // - BGRA32 is specified for D3D11 (both with and without hardware acceleration) in order to avoid the following warning:
+                // > d3d11: Creating a default shader resource view with dxgi-fmt=28 for a texture that uses dxgi-fmt=87
+                return TextureFormat.BGRA32;
+            }
+            return base._getTextureFormat();
+        }
+
+        [AOT.MonoPInvokeCallback(typeof(Action<string, IntPtr, int>))]
+        static void _handleAudioPacket(string gameObjectName, IntPtr audioFramesPtr, int framesCount) {
+
+            // The C# code (this method and WebAudioSource.cs) is implemented to also support mono (channelsCount = 1),
+            // but currently the native plugin is configured to use stereo and doesn't expose an option to specify mono.
+            int channelsCount = 2;
+            lock (_audioBuffers) {
+                if (framesCount > _audioBuffers[0].Length) {
+                    WebViewLogger.LogError($"The number of audio packets received (${framesCount}) is greater than the size of the audio copy buffer ({_audioBuffers[0].Length}). The audio packet will be truncated, resulting in audio data loss.");
+                    framesCount = _audioBuffers[0].Length;
+                }
+                // Copy audio data to the statically allocated _audioBuffers to avoid allocations.
+                // Stereo audio data provided by Chromium isn't interleaved; it's planar, where the first half of the packet
+                // contains all the left channel frames and then second half contains all the right channel frames.
+                // To simplify processing in WebAudioSource.cs, we go ahead and split the left and right channels into two
+                // separate arrays here (_audioBuffers[0] and _audioBuffers[1]).
+                Marshal.Copy(audioFramesPtr, _audioBuffers[0], 0, framesCount);
+                if (channelsCount > 1) {
+                    Marshal.Copy(audioFramesPtr + sizeof(float) * framesCount, _audioBuffers[1], 0, framesCount);
+                }
+                if (_webViews.TryGetValue(gameObjectName, out StandaloneWebView webView)) {
+                    webView.AudioStreamPacketReceived?.Invoke(webView, _audioBuffers, framesCount, channelsCount);
+                }
+            }
         }
 
         // Invoked by the native plugin.
@@ -802,10 +1103,30 @@ namespace Vuplex.WebView {
             }
             var eventArgs = new AuthRequestedEventArgs(
                 host,
+                false,
                 (username, password) => WebView_continueAuth(_nativeWebViewPtr, username, password),
                 () => WebView_cancelAuth(_nativeWebViewPtr)
             );
             _authRequestedHandler?.Invoke(this, eventArgs);
+        }
+
+        [AOT.MonoPInvokeCallback(typeof(Action<string>))]
+        static void _handleBrowserProcessFailed(string errorMessage) {
+
+            if (BrowserProcessFailed == null) {
+                WebViewLogger.LogError($"The Chromium browser process unexpectedly failed. Error message: \"{errorMessage}\"\nYou can detect browser process failures like this using the StandaloneWebView.BrowserProcessFailed event. This message was logged because the application hasn't attached a handler to the BrowserProcessFailed event. For more details, please see this page: https://developer.vuplex.com/webview/StandaloneWebView#BrowserProcessFailed");
+            }
+            BrowserProcessFailed?.Invoke(typeof(StandaloneWebView), new BrowserProcessFailedEventArgs(errorMessage));
+        }
+
+        // Invoked by the native plugin.
+        void HandleClientCertificateRequested(string serializedMessage) {
+
+            var eventArgs = StandaloneClientCertificateRequestedEventArgs.FromMessageJson(
+                serializedMessage,
+                (requestID, certificateID) => WebView_selectClientCertificate(_nativeWebViewPtr, requestID, certificateID)
+            );
+            _clientCertificateRequestedHandler?.Invoke(this, eventArgs);
         }
 
         // Invoked by the native plugin.
@@ -815,6 +1136,13 @@ namespace Vuplex.WebView {
         void HandleDownloadProgressChanged(string serializedMessage) {
 
             DownloadProgressChanged?.Invoke(this, DownloadMessage.FromJson(serializedMessage).ToEventArgs());
+        }
+
+        // Invoked by the native plugin.
+        void HandleDragDataChanged(string serializedMessage) {
+
+            var dragData = StandaloneDragData.FromJson(serializedMessage);
+            DragDataChanged?.Invoke(this, new EventArgs<StandaloneDragData>(dragData));
         }
 
         // Invoked by the native plugin.
@@ -883,9 +1211,10 @@ namespace Vuplex.WebView {
                 PopupRequested?.Invoke(this, new PopupRequestedEventArgs(url, null));
                 return;
             }
-            var popupWebView = _instantiate();
+            var popupWebView = Instantiate();
             ThreadDispatcher.RunOnMainThread(async () => {
-                await popupWebView._initPopup(Size.x, Size.y, PixelDensity, popupBrowserId);
+                popupWebView.PixelDensity = PixelDensity;
+                await popupWebView._initStandalone(Size.x, Size.y, popupBrowserId);
                 PopupRequested?.Invoke(this, new PopupRequestedEventArgs(url, popupWebView as IWebView));
             });
         }
@@ -907,11 +1236,15 @@ namespace Vuplex.WebView {
             }
         }
 
-        async Task _initPopup(int width, int height, float pixelDensity, string popupId) {
+        async Task _initStandalone(int width, int height, string popupId) {
 
             var task = await _initBase(width, height, asyncInit: true);
-            PixelDensity = pixelDensity;
+            _gameObjectName = gameObject.name;
+            _webViews[gameObject.name] = this;
             _nativeWebViewPtr = WebView_new(gameObject.name, width, height, PixelDensity, popupId);
+            if (_nativeWebViewPtr == IntPtr.Zero) {
+                throw new TrialExpiredException("Your trial of 3D WebView for Windows and macOS has expired. Please purchase a license to continue using it.");
+            }
             await task;
         }
 
@@ -928,20 +1261,25 @@ namespace Vuplex.WebView {
         )]
         static void _initializePlugin() {
 
+            var pluginIsDisabled = (Application.platform == RuntimePlatform.OSXPlayer || Application.platform == RuntimePlatform.OSXEditor)
+                                    && StandaloneRuntimeSettings.Load().MacChromiumPluginDisabled;
+            if (pluginIsDisabled) {
+                return;
+            }
+            var defaultCachePath = Path.Combine(Application.persistentDataPath, WEBVIEW_DATA_SUBDIRECTORY_NAME, "chromium-cache");
             WebView_initializePlugin(
+                defaultCachePath,
                 Marshal.GetFunctionPointerForDelegate<Action>(_handleTerminationFinished),
+                Marshal.GetFunctionPointerForDelegate<Action<string>>(_handleBrowserProcessFailed),
                 Marshal.GetFunctionPointerForDelegate<Action<string>>(_logInfo),
                 Marshal.GetFunctionPointerForDelegate<Action<string>>(_logWarning),
                 Marshal.GetFunctionPointerForDelegate<Action<string>>(_logError),
                 Marshal.GetFunctionPointerForDelegate<Action<string, string, string>>(_unitySendMessage),
+                Marshal.GetFunctionPointerForDelegate<Action<string, IntPtr, int>>(_handleAudioPacket),
                 Marshal.GetFunctionPointerForDelegate<Action<string, string>>(_handleGetCookiesResult),
                 Marshal.GetFunctionPointerForDelegate<Action<string, bool>>(_handleModifyCookiesResult)
             );
-            // cache, cookies, and storage are enabled by default
-            _setCachePath(_getCachePath(), "_initializePlugin");
         }
-
-        protected abstract StandaloneWebView _instantiate();
 
         [AOT.MonoPInvokeCallback(typeof(Action<string>))]
         static void _logInfo(string message) => WebViewLogger.Log(message, false);
@@ -952,11 +1290,48 @@ namespace Vuplex.WebView {
         [AOT.MonoPInvokeCallback(typeof(Action<string>))]
         static void _logError(string message) => WebViewLogger.LogError(message, false);
 
+        // Start the coroutine from OnEnable so that the coroutine
+        // is restarted if the object is deactivated and then reactivated.
+        void OnEnable() {
+
+            if (_isWindows) {
+                StartCoroutine(_renderPluginOncePerFrame());
+            }
+        }
+
+        // Used on Windows only.
+        IEnumerator _renderPluginOncePerFrame() {
+
+            while (true) {
+                if (Application.isBatchMode) {
+                    // When Unity is launched in batch mode from the command line,
+                    // WaitForEndOfFrame() never returns, which can cause automated tests to fail.
+                    yield return null;
+                } else {
+                    yield return _waitForEndOfFrame;
+                }
+
+                if (_nativeWebViewPtr != IntPtr.Zero && !IsDisposed) {
+                    int pointerId = WebView_depositPointer(_nativeWebViewPtr);
+                    GL.IssuePluginEvent(WebView_getRenderFunction(), pointerId);
+                }
+            }
+        }
+
         protected override void _resize() => WebView_resizeWithPixelDensity(_nativeWebViewPtr, Size.x, Size.y, PixelDensity);
 
-        static void _throwAlreadyInitializedException(string methodName) {
+        static void _throwAlreadyInitializedException(string memberName, bool isProperty = false) {
 
-            throw new InvalidOperationException($"Unable to execute {methodName}() because Chromium is already running. On Windows and macOS, {methodName}() can only be called before Chromium is started. The easiest way to resolve this issue is by calling {methodName}() earlier in the application, like by calling it from Awake() instead of from Start(). Alternatively, you can manually terminate Chromium prior calling the method by using StandaloneWebView.TerminateBrowserProcess(): https://developer.vuplex.com/webview/StandaloneWebView#TerminateBrowserProcess");
+            var verb = "execute";
+            var pastTenseVerb = "called";
+            var presentTenseVerb = "calling";
+            if (isProperty) {
+                verb = pastTenseVerb = "set";
+                presentTenseVerb = "setting";
+            } else {
+                memberName = memberName + "()";
+            }
+            throw new InvalidOperationException($"Unable to {verb} {memberName} because Chromium is already running. On Windows and macOS, {memberName} can only be {pastTenseVerb} before Chromium is started. The easiest way to resolve this issue is by {presentTenseVerb} {memberName} earlier in the application, like by {presentTenseVerb} it from Awake() instead of from Start(). Alternatively, you can manually terminate Chromium prior {presentTenseVerb} {memberName} by using StandaloneWebView.TerminateBrowserProcess(): https://developer.vuplex.com/webview/StandaloneWebView#TerminateBrowserProcess");
         }
 
         // Partial methods implemented by other 3D WebView packages
@@ -990,26 +1365,20 @@ namespace Vuplex.WebView {
             WebView_pointerUp(_nativeWebViewPtr, pixelsPoint.x, pixelsPoint.y, (int)mouseButton, clickCount);
         }
 
-        static void _setCachePath(string path, string methodName) {
-
-            var cachePath = path ?? "";
-            var success = WebView_setCachePath(cachePath);
-            if (!success) {
-                _throwAlreadyInitializedException(methodName);
-            }
-        }
-
         [AOT.MonoPInvokeCallback(typeof(Action<string, string, string>))]
         static void _unitySendMessage(string gameObjectName, string methodName, string message) {
 
             ThreadDispatcher.RunOnMainThread(() => {
                 try {
-                    var gameObj = GameObject.Find(gameObjectName);
-                    if (gameObj == null) {
+                    // Don't look up the GameObject via GameObject.Find() because it negatively impacts performance,
+                    // especially if the scene contains a large number of objects. For example, if a scene contains
+                    // thousands of objects, calling GameObject.Find() can cause a significant frame rate drop.
+                    // Instead, webview GameObjects are stored / looked up via this _webViews dictionary.
+                    if (_webViews.TryGetValue(gameObjectName, out StandaloneWebView webView)) {
+                        webView.gameObject.SendMessage(methodName, message);
+                    } else {
                         WebViewLogger.LogWarning($"Unable to deliver a message from the native plugin to a webview GameObject because there is no longer a GameObject named '{gameObjectName}'. This can sometimes happen directly after destroying a webview. In that case, it is benign and this message can be ignored.");
-                        return;
                     }
-                    gameObj.SendMessage(methodName, message);
                 } catch (Exception exception) {
                     // Catch exceptions triggered by invoking the method with SendMessage()
                     // because some applications terminate the application on uncaught exceptions.
@@ -1048,6 +1417,10 @@ namespace Vuplex.WebView {
         [DllImport(_dllName)]
         static extern void WebView_deleteCookies(string url, string cookieName, string resultCallbackId);
 
+        // Windows only.
+        [DllImport(_dllName)]
+        static extern int WebView_depositPointer(IntPtr pointer);
+
         [DllImport(_dllName)]
         static extern bool WebView_enableRemoteDebugging(int portNumber);
 
@@ -1055,21 +1428,31 @@ namespace Vuplex.WebView {
         static extern void WebView_finishImeComposition(IntPtr webViewPtr, string text);
 
         [DllImport(_dllName)]
+        static extern void WebView_getCachePath(byte[] buffer, int bufferSize);
+
+        [DllImport(_dllName)]
         static extern void WebView_getCookies(string url, string cookieName, string resultCallbackId);
 
+        // Windows only.
         [DllImport(_dllName)]
-        static extern bool WebView_globallySetUserAgentToMobile(bool mobile);
+        static extern IntPtr WebView_getRenderFunction();
 
         [DllImport(_dllName)]
-        static extern bool WebView_globallySetUserAgent(string userAgent);
+        static extern void WebView_globallySetUserAgent(string userAgent);
+
+        [DllImport(_dllName)]
+        static extern void WebView_globallySetUserAgentToMobile(bool mobile);
 
         [DllImport(_dllName)]
         static extern void WebView_initializePlugin(
+            string defaultCachePath,
             IntPtr terminationFinishedCallback,
+            IntPtr browserProcessFailedCallback,
             IntPtr logInfoFunction,
             IntPtr logWarningFunction,
             IntPtr logErrorFunction,
             IntPtr unitySendMessageFunction,
+            IntPtr audioPacketCallback,
             IntPtr getCookiesCallback,
             IntPtr modifyCookiesCallback
         );
@@ -1096,26 +1479,35 @@ namespace Vuplex.WebView {
         static extern void WebView_pointerUp(IntPtr webViewPtr, int x, int y, int mouseButton, int clickCount);
 
         [DllImport(_dllName)]
-        protected static extern void WebView_resizeWithPixelDensity(IntPtr webViewPtr, int width, int height, float pixelDensity);
+        static extern void WebView_reloadIgnoreCache(IntPtr webViewPtr);
+
+        // Windows only.
+        [DllImport(_dllName)]
+        static extern void WebView_removePointer(IntPtr pointer);
+
+        [DllImport(_dllName)]
+        static extern void WebView_resizeWithPixelDensity(IntPtr webViewPtr, int width, int height, float pixelDensity);
 
         [DllImport(_dllName)]
         static extern void WebView_selectAll(IntPtr webViewPtr);
 
+        [DllImport(_dllName)]
+        static extern void WebView_selectClientCertificate(IntPtr webViewPtr, int requestID, int certificateID);
+
         [DllImport (_dllName)]
-        static extern void WebView_sendTouchEvent(
-            IntPtr webViewPtr,
-            int touchID,
-            int type,
-            float pointX,
-            float pointY,
-            float radiusX,
-            float radiusY,
-            float rotationAngle,
-            float pressure
-        );
+        static extern void WebView_sendDevToolsMessage(IntPtr webViewPtr, string messageJson);
+
+        [DllImport (_dllName)]
+        static extern void WebView_sendTouchEvent(IntPtr webViewPtr, int touchID, int type, float pointX, float pointY, float radiusX, float radiusY, float rotationAngle, float pressure);
+
+        [DllImport(_dllName)]
+        static extern bool WebView_setAcceleratedPaintEnabled(bool enabled);
 
         [DllImport(_dllName)]
         static extern void WebView_setAudioMuted(IntPtr webViewPtr, bool muted);
+
+        [DllImport(_dllName)]
+        static extern void WebView_setAudioStreamEnabled(IntPtr webViewPtr, bool enabled, int sampleRate);
 
         [DllImport (_dllName)]
         static extern void WebView_setAuthEnabled(IntPtr webViewPtr, bool enabled);
@@ -1127,13 +1519,16 @@ namespace Vuplex.WebView {
         static extern bool WebView_setCachePath(string cachePath);
 
         [DllImport(_dllName)]
-        static extern bool WebView_setCameraAndMicrophoneEnabled(bool enabled);
+        static extern void WebView_setCameraAndMicrophoneEnabled(bool enabled);
 
         [DllImport(_dllName)]
         static extern bool WebView_setChromiumLogLevel(int level);
 
         [DllImport(_dllName)]
         static extern bool WebView_setChromiumLogPath(string logPath);
+
+        [DllImport (_dllName)]
+        static extern void WebView_setClientCertificateSelectionEnabled(IntPtr webViewPtr, bool enabled);
 
         [DllImport(_dllName)]
         static extern bool WebView_setCommandLineArguments(string args);
@@ -1143,6 +1538,9 @@ namespace Vuplex.WebView {
 
         [DllImport (_dllName)]
         static extern void WebView_setCursorTypeEventsEnabled(IntPtr webViewPtr, bool enabled);
+
+        [DllImport (_dllName)]
+        static extern void WebView_setDeepLinkingEnabled(IntPtr webViewPtr, bool enabled);
 
         [DllImport (_dllName)]
         static extern void WebView_setDownloadsEnabled(IntPtr webViewPtr, string downloadsDirectoryPath);
@@ -1169,7 +1567,16 @@ namespace Vuplex.WebView {
         static extern bool WebView_setScreenSharingEnabled(bool enabled);
 
         [DllImport(_dllName)]
+        static extern bool WebView_setStorageEnabled(bool enabled);
+
+        [DllImport(_dllName)]
         static extern bool WebView_setTargetFrameRate(uint targetFrameRate);
+
+        [DllImport(_dllName)]
+        static extern void WebView_setUserAgent(IntPtr webViewPtr, string userAgent);
+
+        [DllImport(_dllName)]
+        static extern void WebView_setUserAgentToMobile(IntPtr webViewPtr, bool mobile);
 
         [DllImport(_dllName)]
         static extern void WebView_setZoomLevel(IntPtr webViewPtr, float zoomLevel);
@@ -1207,6 +1614,10 @@ namespace Vuplex.WebView {
         // Added in v3.3, deprecated in v4.0.
         [Obsolete("StandaloneWebView.SetAudioAndVideoCaptureEnabled() is now deprecated. Please switch to Web.SetCameraAndMicrophoneEnabled(): https://developer.vuplex.com/webview/Web#SetCameraAndMicrophoneEnabled")]
         public static void SetAudioAndVideoCaptureEnabled(bool enabled) => SetCameraAndMicrophoneEnabled(enabled);
+
+        // Added in v3.13, deprecated in v4.14.
+        [Obsolete("StandaloneWebView.SetCachePath() is now deprecated. Please switch to setting the StandaloneWebView.CachePath property instead: https://developer.vuplex.com/webview/StandaloneWebView#CachePath")]
+        public static void SetCachePath(string absoluteFilePath) => CachePath = absoluteFilePath;
 
         // Added in v3.10, deprecated in v4.0.
         [Obsolete("StandaloneWebView.SetCookie(cookie, callback) is now deprecated. Please switch to Web.CookieManager.SetCookie(): https://developer.vuplex.com/webview/CookieManager#SetCookie")]

@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -23,7 +23,10 @@ namespace Vuplex.WebView.Internal {
     /// <summary>
     /// Internal class that implements the KeyboardEnabled setting for WebViewPrefab and CanvasWebViewPrefab.
     /// </summary>
-    class KeyboardManager : MonoBehaviour {
+    #if UNITY_6000_5_OR_NEWER
+        [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    #endif
+    partial class KeyboardManager : MonoBehaviour {
 
         public static KeyboardManager Instance {
             get {

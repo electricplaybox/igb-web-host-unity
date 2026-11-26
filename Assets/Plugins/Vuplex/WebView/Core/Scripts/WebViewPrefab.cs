@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -54,7 +54,7 @@ namespace Vuplex.WebView {
         /// <summary>
         /// Gets the prefab's collider.
         /// </summary>
-        public Collider Collider { get { return _view.GetComponent<Collider>(); }}
+        public Collider Collider { get => _view.GetComponent<Collider>(); }
 
         /// <summary>
         /// Determines whether the operating system's native on-screen keyboard is
@@ -67,6 +67,7 @@ namespace Vuplex.WebView {
         /// <list type="bullet">
         ///   <item>3D WebView for Android (non-Gecko)</item>
         ///   <item>3D WebView for iOS</item>
+        ///   <item>3D WebView for visionOS</item>
         /// </list>
         /// </remarks>
         /// <remarks>
@@ -74,14 +75,11 @@ namespace Vuplex.WebView {
         /// but you can use Unity's [TouchScreenKeyboard](https://docs.unity3d.com/ScriptReference/TouchScreenKeyboard.html)
         /// API to show the keyboard and then send typed characters to the webview like described in [this article](https://support.vuplex.com/articles/how-to-use-a-third-party-keyboard).
         /// </remarks>
-        /// <remarks>
-        /// On iOS, disabling the keyboard for one webview disables it for all webviews.
-        /// </remarks>
         /// <seealso cref="IWithNativeOnScreenKeyboard"/>
         /// <seealso cref="KeyboardEnabled"/>
-        [Label("Native On-Screen Keyboard (Android and iOS only)")]
+        [Label("Native On-Screen Keyboard (Android, iOS, & visionOS only)")]
         [Header("Platform-specific")]
-        [Tooltip("Determines whether the operating system's native on-screen keyboard is automatically shown when a text input in the webview is focused. The native on-screen keyboard is only supported for the following packages:\n• 3D WebView for Android (non-Gecko)\n• 3D WebView for iOS")]
+        [Tooltip("Determines whether the operating system's native on-screen keyboard is automatically shown when a text input in the webview is focused. The native on-screen keyboard is only supported for the following packages:\n• 3D WebView for Android (non-Gecko)\n• 3D WebView for iOS\n• 3D WebView for visionOS")]
         public bool NativeOnScreenKeyboardEnabled;
 
         /// <summary>
@@ -222,9 +220,6 @@ namespace Vuplex.WebView {
         Vector2 _sizeForInitialization = Vector2.zero;
         [SerializeField]
         [HideInInspector]
-        Transform _videoRectPositioner;
-        [SerializeField]
-        [HideInInspector]
         protected Transform _viewResizer;
 
         // Partial method implemented by various 3D WebView packages
@@ -243,14 +238,6 @@ namespace Vuplex.WebView {
         protected override float _getScrollingSensitivity() => ScrollingSensitivity;
 
         protected override bool _getNativeOnScreenKeyboardEnabled() => NativeOnScreenKeyboardEnabled;
-
-        protected override ViewportMaterialView _getVideoLayer() {
-
-            if (_videoRectPositioner == null) {
-                return null;
-            }
-            return _videoRectPositioner.GetComponentInChildren<ViewportMaterialView>();
-        }
 
         protected override ViewportMaterialView _getView() {
 
@@ -273,7 +260,12 @@ namespace Vuplex.WebView {
                     }
                 }
                 _viewResizer = transform.GetChild(0);
-                _videoRectPositioner = _viewResizer.Find("VideoRectPositioner");
+                var legacyVideoLayer = _viewResizer.Find("VideoRectPositioner");
+                if (legacyVideoLayer != null) {
+                    // This prefab instance has the old fallback video layer that is no longer part of the prefab.
+                    // We must remove it to prevent it from covering the web content.
+                    Destroy(legacyVideoLayer.gameObject);
+                }
                 _setViewSize(_sizeForInitialization.x, _sizeForInitialization.y);
                 await _initBase(new Rect(Vector2.zero, _sizeForInitialization));
             } catch (Exception exception) {
@@ -296,18 +288,6 @@ namespace Vuplex.WebView {
             transform.localScale = new Vector3(1, 1, localScale.z);
             var offsetMagnitude = 0.5f * localScale.x;
             transform.localPosition = transform.localPosition + Quaternion.Euler(transform.localEulerAngles) * new Vector3(offsetMagnitude, 0, 0);
-        }
-
-        protected override void _setVideoLayerPosition(Rect videoRect) {
-
-            // The origins of the prefab and the video rect are in their top-right
-            // corners instead of their top-left corners.
-            _videoRectPositioner.localPosition = new Vector3(
-                1 - (videoRect.x + videoRect.width),
-                -1 * videoRect.y,
-                _videoRectPositioner.localPosition.z
-            );
-            _videoRectPositioner.localScale = new Vector3(videoRect.width, videoRect.height, _videoRectPositioner.localScale.z);
         }
 
         void _setViewSize(float width, float height) {
@@ -347,8 +327,8 @@ namespace Vuplex.WebView {
         // Deprecated in v4.0.
         [Obsolete("WebViewPrefab.InitialResolution is now deprecated. Please use WebViewPrefab.Resolution instead.")]
         public float InitialResolution {
-            get { return Resolution; }
-            set { Resolution = value; }
+            get => Resolution;
+            set => Resolution = value;
         }
 
         // Added in v2.3.3, removed in v3.5.

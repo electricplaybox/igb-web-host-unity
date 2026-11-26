@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -59,7 +59,7 @@ namespace Vuplex.WebView.Internal {
             private string _textureName;
         }
 
-        static Dictionary<string, CursorInfo> _supportedCursors = new Dictionary<string, CursorInfo> {
+        static readonly Dictionary<string, CursorInfo> _supportedCursors = new Dictionary<string, CursorInfo> {
             ["pointer"] = new CursorInfo("pointer", new Vector2(5, 0)),
             ["text"] = new CursorInfo("text", new Vector2(16, 16))
         };

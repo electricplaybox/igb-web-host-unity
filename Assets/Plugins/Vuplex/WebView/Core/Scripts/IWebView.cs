@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -197,9 +197,16 @@ namespace Vuplex.WebView {
 
         /// <summary>
         /// Indicates that the browser engine reported that its process for the webview terminated unexpectedly,
-        /// either because the web process crashed or because it was killed by the
-        /// operating system. The webview cannot be used after it has been terminated, so if this event occurs, the webview must be
-        /// destroyed, and then the appication can optionally create a new webview to replace it.
+        /// either because the web process crashed or because it was killed by the operating system. The webview
+        /// cannot be used after it has been terminated, so if this event occurs, the webview must be destroyed,
+        /// and then the application can optionally create a new webview to replace it. 3D WebView is only aware
+        /// that the browser engine reported that its process terminated, and 3D WebView doesn't have any
+        /// additional insights into what caused the termination. For more details, you can visit the
+        /// documentation for the native platform APIs that 3D WebView uses to detect termination: <br/>
+        /// - Windows and macOS: <see href="https://magpcss.org/ceforum/apidocs3/projects/(default)/CefRequestHandler.html#OnRenderProcessTerminated(CefRefPtr%3CCefBrowser%3E,TerminationStatus)">OnRenderProcessTerminated()</see><br/>
+        /// - Android: <see href="https://developer.android.com/reference/android/webkit/WebViewClient#onRenderProcessGone(android.webkit.WebView,%20android.webkit.RenderProcessGoneDetail)">onRenderProcessGone()</see><br/>
+        /// - Android Gecko: <see href="https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.ContentDelegate.html#onCrash(org.mozilla.geckoview.GeckoSession)">onCrash()</see> and <see href="https://mozilla.github.io/geckoview/javadoc/mozilla-central/org/mozilla/geckoview/GeckoSession.ContentDelegate.html#onKill(org.mozilla.geckoview.GeckoSession)">onKill()</see><br/>
+        /// - iOS and visionOS: <see href="https://developer.apple.com/documentation/webkit/wknavigationdelegate/1455639-webviewwebcontentprocessdidtermi?language=objc">webViewWebContentProcessDidTerminate</see>
         /// </summary>
         /// <example>
         /// <code>
@@ -313,15 +320,6 @@ namespace Vuplex.WebView {
         /// fail for external textures. To compensate, the IWebView interface includes
         /// its own GetRawTextureData() and CaptureScreenshot() methods to replace them.
         /// </para>
-        /// <para>
-        /// Another quirk of this texture is that Unity always reports its size as
-        /// 1300px × 1300px in the editor. In reality, 3D WebView resizes the
-        /// texture in native code to match the dimensions of the webview, but
-        /// Unity doesn't provide an API to notify the engine that an external texture's size
-        /// has changed. So, Unity always reports its size as the initial size that was
-        /// passed to Texture2D.CreateExternalTexture(), which in 3D WebView's case is
-        /// 1300px × 1300px.
-        /// </para>
         /// </remarks>
         /// <example>
         /// <code>
@@ -386,7 +384,13 @@ namespace Vuplex.WebView {
         /// Returns a PNG image of the content visible in the webview.
         /// </summary>
         /// <remarks>
-        /// On iOS, screenshots do not include video content, which appears black.
+        /// Important notes:
+        /// <list type="bullet">
+        ///   <item>On iOS, screenshots do not include video content, which appears black.</item>
+        ///   <item>
+        ///     2D WebView for WebGL doesn't support this API due to browser limitations. For more information, please see <see href="https://support.vuplex.com/articles/webgl-limitations">this article</see>.
+        ///   </item>
+        /// </list>
         /// </remarks>
         /// <example>
         /// <code>
@@ -437,6 +441,9 @@ namespace Vuplex.WebView {
         /// <example>
         /// <c>webViewPrefab.WebView.Copy();</c>
         /// </example>
+        /// <remarks>
+        /// 2D WebView for WebGL doesn't support this API due to browser limitations. For more information, please see <see href="https://support.vuplex.com/articles/webgl-limitations">this article</see>.
+        /// </remarks>
         /// <seealso cref="Cut"/>
         /// <seealso cref="Paste"/>
         /// <seealso cref="SelectAll"/>
@@ -465,6 +472,9 @@ namespace Vuplex.WebView {
         /// <example>
         /// <c>webViewPrefab.WebView.Cut();</c>
         /// </example>
+        /// <remarks>
+        /// 2D WebView for WebGL doesn't support this API due to browser limitations. For more information, please see <see href="https://support.vuplex.com/articles/webgl-limitations">this article</see>.
+        /// </remarks>
         /// <seealso cref="Copy"/>
         /// <seealso cref="Paste"/>
         /// <seealso cref="SelectAll"/>
@@ -549,16 +559,26 @@ namespace Vuplex.WebView {
         void ExecuteJavaScript(string javaScript, Action<string> callback);
 
         /// <summary>
-        /// A replacement for [Texture2D.GetRawTextureData()](https://docs.unity3d.com/ScriptReference/Texture2D.GetRawTextureData.html)
+        /// <para>
+        /// A replacement for <see href="https://docs.unity3d.com/ScriptReference/Texture2D.GetRawTextureData.html">Texture2D.GetRawTextureData()</see>
         /// for IWebView.Texture.
-        /// </summary>
-        /// <remarks>
+        /// </para>
         /// Unity's Texture2D.GetRawTextureData() method currently does not work for textures created with
         /// Texture2D.CreateExternalTexture(). So, this method serves as a replacement by providing
         /// the equivalent functionality. You can load the bytes returned by this method into another
-        /// texture using [Texture2D.LoadRawTextureData()](https://docs.unity3d.com/ScriptReference/Texture2D.LoadRawTextureData.html).
-        /// Note that on iOS, the texture data excludes video content, which appears black.
+        /// texture using <see href="https://docs.unity3d.com/ScriptReference/Texture2D.LoadRawTextureData.html">Texture2D.LoadRawTextureData()</see>.
+        /// </summary>
+        /// <remarks>
+        /// Important notes:
+        /// <list type="bullet">
+        ///   <item>On iOS, the texture data excludes video content, which appears black.</item>
+        ///   <item>
+        ///     2D WebView for WebGL doesn't support this API due to browser limitations. For more information, please see <see href="https://support.vuplex.com/articles/webgl-limitations">this article</see>.
+        ///   </item>
+        /// </list>
         /// </remarks>
+        /// <example>
+        /// <code>
         /// <example>
         /// <code>
         /// var webView = webViewPrefab.WebView;
@@ -695,6 +715,9 @@ namespace Vuplex.WebView {
         /// <example>
         /// <c>webViewPrefab.WebView.Paste();</c>
         /// </example>
+        /// <remarks>
+        /// 2D WebView for WebGL doesn't support this API due to browser limitations. For more information, please see <see href="https://support.vuplex.com/articles/webgl-limitations">this article</see>.
+        /// </remarks>
         /// <seealso cref="Copy"/>
         /// <seealso cref="Cut"/>
         void Paste();
@@ -750,7 +773,14 @@ namespace Vuplex.WebView {
         /// Resizes the webview to the given dimensions in pixels.
         /// </summary>
         /// <remarks>
-        /// If you're using WebViewPrefab, you should call WebViewPrefab.Resize() instead.
+        /// Important notes:
+        /// <list type="bullet">
+        ///   <item>If you're using WebViewPrefab, you should call WebViewPrefab.Resize() instead.</item>
+        ///   <item>
+        ///     On visionOS, if the webview was created with VisionOSWebView.CreateInWindow(), then calling Resize() has no effect
+        ///     because only the user can resize the webview using visionOS's native windowing controls.
+        ///   </item>
+        /// </list>
         /// </remarks>
         /// <seealso cref="Size"/>
         /// <seealso cref="WebViewPrefab.Resolution"/>
@@ -902,8 +932,16 @@ namespace Vuplex.WebView {
         /// Zooms into the currently loaded web content. Note that the zoom level gets reset when a new page is loaded.
         /// </summary>
         /// <remarks>
-        /// On Windows and macOS, adjusting the zoom also affects other webviews viewing the same site,
-        /// similar to how tabs behave in a desktop browser.
+        /// Important notes:
+        /// <list type="bullet">
+        ///   <item>
+        ///     On Windows and macOS, adjusting the zoom also affects other webviews viewing the same site,
+        ///     similar to how tabs behave in a desktop browser.
+        ///   </item>
+        ///   <item>
+        ///     2D WebView for WebGL doesn't support this API due to browser limitations. For more information, please see <see href="https://support.vuplex.com/articles/webgl-limitations">this article</see>.
+        ///   </item>
+        /// </list>
         /// </remarks>
         /// <example>
         /// <code>
@@ -919,8 +957,16 @@ namespace Vuplex.WebView {
         /// Zooms back out after a previous call to ZoomIn(). Note that the zoom level gets reset when a new page is loaded.
         /// </summary>
         /// <remarks>
-        /// On Windows and macOS, adjusting the zoom also affects other webviews viewing the same site,
-        /// similar to how tabs behave in a desktop browser.
+        /// Important notes:
+        /// <list type="bullet">
+        ///   <item>
+        ///     On Windows and macOS, adjusting the zoom also affects other webviews viewing the same site,
+        ///     similar to how tabs behave in a desktop browser.
+        ///   </item>
+        ///   <item>
+        ///     2D WebView for WebGL doesn't support this API due to browser limitations. For more information, please see <see href="https://support.vuplex.com/articles/webgl-limitations">this article</see>.
+        ///   </item>
+        /// </list>
         /// </remarks>
         /// <example>
         /// <code>

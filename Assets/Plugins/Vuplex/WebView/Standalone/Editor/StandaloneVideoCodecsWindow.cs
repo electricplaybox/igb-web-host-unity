@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -25,7 +25,6 @@ namespace Vuplex.WebView.Editor {
     /// </summary>
     public class StandaloneVideoCodecsWindow : EditorWindow {
 
-        [MenuItem("Vuplex/Enable Proprietary Video Codecs")]
         public static void ShowWindow() {
 
             // Use GetWindow() instead of GetWindowWithRect() because the latter
@@ -76,7 +75,7 @@ However, 3D WebView also includes a second, optional build of Chromium with prop
                     _errorMessage = message;
                     return;
                 } else {
-                    WebViewLogger.LogWarning("An error occurred while enabling proprietary video codecs for macOS. This can happen if the file path is over 255 characters in length. Error: " + e.ToString());
+                    WebViewLogger.LogWarning("An error occurred while enabling proprietary video codecs for macOS. This can happen if the project hasn't been run in the Unity macOS editor after importing 3D WebView (for details, see this article: <em>https://support.vuplex.com/articles/mac-plugin-files</em> ), or it can happen if the file path is over 255 characters in length (for details, see this article: <em>https://support.vuplex.com/articles/windows-long-paths</em> ). To enable codecs for macOS, please open the project in Unity on a Mac and click the \"Enable proprietary video codecs\" button again on macOS. Error: " + e.ToString());
                 }
             }
             _codecsEnabled = true;
@@ -207,7 +206,7 @@ However, 3D WebView also includes a second, optional build of Chromium with prop
                 GUILayout.FlexibleSpace();
                 GUI.enabled = _checkboxEnabled;
                 var enableCodecsButtonClicked = GUILayout.Button(
-                    "Enable Proprietary Video Codecs",
+                    "Enable proprietary video codecs",
                     new GUILayoutOption[] { GUILayout.ExpandWidth(false) }
                 );
                 GUI.enabled = true;

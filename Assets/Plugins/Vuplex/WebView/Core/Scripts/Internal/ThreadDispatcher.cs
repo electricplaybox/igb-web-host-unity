@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -21,7 +21,10 @@ namespace Vuplex.WebView.Internal {
     /// <summary>
     /// Internal class for running code on the main Unity thread.
     /// </summary>
-    public class ThreadDispatcher : MonoBehaviour {
+    #if UNITY_6000_5_OR_NEWER
+        [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    #endif
+    public partial class ThreadDispatcher : MonoBehaviour {
 
         public static bool CurrentlyOnMainThread {
             get {

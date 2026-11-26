@@ -1,4 +1,4 @@
-// Copyright (c) 2024 Vuplex Inc. All rights reserved.
+// Copyright (c) 2026 Vuplex Inc. All rights reserved.
 //
 // Licensed under the Vuplex Commercial Software Library License, you may
 // not use this file except in compliance with the License. You may obtain
@@ -23,6 +23,12 @@ namespace Vuplex.WebView {
     /// </remarks>
     /// <remarks>
     /// On iOS, PDF creation is only supported on iOS 14 and newer.
+    /// </remarks>
+    /// Important notes:
+    /// <list type="bullet">
+    ///   <item>On iOS, PDF creation is only supported on iOS 14 and newer.</item>
+    ///   <item>On iOS and visionOS, generated PDFs are not paginated (i.e. the PDF is one long page) due to a limitation of WKWebView's PDF functionality.</item>
+    /// </list>
     /// </remarks>
     /// <example>
     /// <code>
