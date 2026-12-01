@@ -158,7 +158,7 @@ MonoBehaviour:
   game: red-light-green-light
   source: 2
   localFolder: C:/epb/games/webgames
-  hubUrl: https://joshuakernich.github.io/igb/
+  hubUrl: https://electricplaybox.github.io/igb/
   content: 
   deskPlayers: 3
   endHold: 14
