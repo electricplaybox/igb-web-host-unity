@@ -110,7 +110,7 @@
       "dependencies": {
         "com.unity.nuget.newtonsoft-json": "3.2.1"
       },
-      "hash": "eaed3532f09fbb6ac68956c608eea08e8b2cbe37"
+      "hash": "806ab1e9dcc0b9c1b26c0b7affbd7a1c711661cf"
     },
     "com.nonatomic.uitable": {
       "version": "https://www.pkglnk.dev/uitable.git",
